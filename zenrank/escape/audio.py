@@ -217,7 +217,6 @@ def limiter(x, ceil_db=-1.5, look_ms=5, rel_ms=90):
         cur = m if m < cur else cur * k ** 64 + (1 - k ** 64) * min(1.0, m)
         out[i:i + 64] = cur
     out = uniform_filter1d(out, w)
-    out = np.minimum(out, g * 1.0 + 0 * out) if False else out
     y = x * out[:, None]
     return np.clip(y, -ceil, ceil)
 

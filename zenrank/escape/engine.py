@@ -54,9 +54,14 @@ class Shape:
     """Unit outline with a gap. gap is given as (center angle, angular width) as
     seen from the centre: the gap removes the part of the outline in that wedge."""
 
-    def __init__(self, kind, gap_width, n=None):
+    def __init__(self, kind, gap_width, n=None, gap_center=0.0):
+        """gap_center: direction (rad, unit frame) of the gap, so nested shapes can
+        keep the same orientation while their gaps sit at different places."""
         self.kind = kind
+        self.gap_center = gap_center
         base, self.inr = outline(kind)
+        if gap_center:
+            base = base @ rot(-gap_center).T
         n = n or (144 if kind == "circle" else 240)
         if kind == "circle":
             self.closed = base
@@ -78,6 +83,10 @@ class Shape:
             e0 = self._ray_hit(gap_width / 2)
             e1 = self._ray_hit(-gap_width / 2)
             P = np.vstack([e0, pts, e1])
+        if gap_center:
+            Rg = rot(gap_center).T
+            P = P @ Rg
+            self.closed = self.closed @ Rg
         self.A = P[:-1].copy()
         self.B = P[1:].copy()
         self.D = self.B - self.A
@@ -160,7 +169,7 @@ class World:
 
     def __init__(self, rings, balls, gravity=(0, 1500), base=None, collapse=True,
                  collapse_gain=7.0, collapse_vmax=2500.0, restitution=1.0,
-                 vmax=1500.0, vmin=550.0, breakable=True):
+                 vmax=1500.0, vmin=550.0, breakable=True, scale_mode=False):
         self.rings = rings
         self.balls = balls
         self.g = np.array(gravity, float)
@@ -174,23 +183,44 @@ class World:
         self.vmax = vmax
         self.vmin = vmin
         self.breakable = breakable
+        # scale_mode: rings shrink by a common SCALE factor exp(ls) instead of
+        # a common px offset (keeps nested polygons in proportion: infinite tunnel)
+        self.scale_mode = scale_mode
+        self.ls = 0.0
+        self.ls_v = 0.0
         self.nb = 0   # number of broken rings (innermost intact = rings[nb])
         self.t = 0.0
         self.events = []
         self.on_bounce = None  # callback(ball, ring, speed)
 
     def size(self, ring):
+        if self.scale_mode:
+            return ring.rho * math.exp(self.ls)
         return ring.rho - self.offset
+
+    def target_ls(self):
+        if self.nb >= len(self.rings):
+            return self.ls
+        r = self.rings[self.nb]
+        base = self.base_fn(r) if getattr(self, "base_fn", None) else self.base
+        return math.log(base / r.rho)
 
     def target_offset(self):
         if self.nb >= len(self.rings):
             return self.offset
-        return self.rings[self.nb].rho - self.base
+        r = self.rings[self.nb]
+        base = self.base_fn(r) if getattr(self, "base_fn", None) else self.base
+        return r.rho - base
 
     def step(self, dt):
         t = self.t
         # collapse dynamics (offset grows toward target)
-        if self.collapse:
+        if self.collapse and self.scale_mode:
+            d = self.target_ls() - self.ls       # <= 0 (shrinking)
+            v = max(-self.cvmax, min(0.0, self.gain * d))
+            self.ls_v = v
+            self.ls += v * dt
+        elif self.collapse:
             gap = self.target_offset() - self.offset
             v = max(0.0, min(self.cvmax, self.gain * gap))
             self.offset_v = v
@@ -263,8 +293,11 @@ class World:
                 n = R @ nl
                 cw = R @ c * S
                 # wall velocity at contact: rotation + radial shrink
-                sdot = -self.offset_v if self.collapse else 0.0
-                vw = r.omega * np.array([-cw[1], cw[0]]) + (sdot / S) * cw
+                if self.scale_mode:
+                    rate = self.ls_v
+                else:
+                    rate = (-self.offset_v / S) if self.collapse else 0.0
+                vw = r.omega * np.array([-cw[1], cw[0]]) + rate * cw
                 b.p += n * (rr - dist)
                 vrel = b.v - vw
                 vn = vrel @ n
@@ -296,7 +329,7 @@ def simulate(world, duration, fps=30, sub=30, stop=None, record=None):
     nfr = int(round(duration * fps))
     for f in range(nfr):
         snap = {
-            "t": world.t, "offset": world.offset, "nb": world.nb,
+            "t": world.t, "offset": world.offset, "ls": world.ls, "nb": world.nb,
             "balls": [(b.p.copy(), b.v.copy(), b.r, b.alive) for b in world.balls],
             "sub": [],
         }

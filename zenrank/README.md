@@ -1,0 +1,54 @@
+# ZenRank – Shorts « la balle s'échappe » 100 % code
+
+Tout est généré par code : physique 2D maison (numpy), rendu cairo antialiasé, sons synthétisés (numpy/scipy), mastering −16 LUFS, ffmpeg. Aucun crédit, aucun modèle vidéo, aucun clip d'autrui. Chaque vidéo est déterministe : même graine = même vidéo.
+
+## Lancer
+
+```bash
+pip install pycairo numpy scipy pyloudnorm   # + ffmpeg, police Poppins installée (Google Fonts, OFL)
+cd zenrank/escape
+python3 v1.py preview      # 12 images PNG dans out/prev1 avant de rendre
+python3 v1.py render       # out/01_escape_1500_rings.mp4 (~1 min 20 de rendu sur 4 cœurs)
+```
+
+`v1_config.py`, `v3_config.py`, `v4_config.py`, `v5_config.py` contiennent la recherche de graine (`python3 v1_config.py 0 400`) : on simule des centaines de graines et on garde celle qui donne le bon scénario (accroche dans la 1re seconde, dernier anneau atteint vers 17–20 s, environ 5 s de galère, évasion avant 27 s).
+
+Fichiers : `engine.py` (physique), `render.py` (cairo + pipe ffmpeg), `audio.py` (marimba, kalimba, verre, bois, cordes pincées, craquements, souffle, coups graves, réverbération, limiteur, LUFS), `fx.py` (éclats, confettis).
+
+## Les 5 variantes (15/12/2026)
+
+| # | Fichier | Titre | Mécanique | Durée | Graine | Points clés |
+|---|---------|-------|-----------|-------|--------|-------------|
+| 1 | 01_escape_1500_rings.mp4 | Can the Ball Escape All 1500 Rings? | anneaux qui se resserrent, ouvertures en tunnels alignés → cascades | 25,4 s | 673 | 85 anneaux dès la 1re s, dernier anneau doré à 17,0 s, évasion à 23,0 s |
+| 2 | 02_when_is_it_full.mp4 | When Is It FULL? | la balle gagne 0,74 % d'aire à chaque rebond | 26,7 s | DR=0,74 | 154 rebonds, rythme qui accélère, pleine à 24,1 s |
+| 3 | 03_x4_vs_x5.mp4 | ×4 vs ×5 – Which Breaks All Lines First? | 2 arènes, 4 balles contre 5, 50 lignes chacune | 28,2 s | 95 | 6 changements de leader, ×4 gagne à 25,65 s, ×5 bloqué à 49/50 |
+| 4 | 04_escape_shapes_pastel.mp4 | Can the Ball Escape All 200 Shapes? | carrés → triangles → étoiles imbriqués, tunnel infini, pastel clair | 25,6 s | 29 | dernière forme à 17,9 s, évasion à 23,2 s |
+| 5 | 05_ranking_most_rings.mp4 | Which Ball Breaks the Most Rings? | 5 balles/5 sons, anneau crédité à la balle qui le casse, élimination toutes les 4,5 s | 27,4 s | 118 | classement rempli de #5 à #1 : BLUE 6, YELLOW 14, RED 25, PURPLE 37, GREEN 68 |
+
+Toutes : 1080x1920, 30 i/s, H.264 + AAC 48 kHz, −16,0 LUFS intégrés, pic vrai ≤ −1,5 dBTP.
+
+## Résultats (à remplir après publication)
+
+Médiane des 20 derniers Shorts de la chaîne = ____ vues. Un hit = au moins 3 × la médiane.
+
+| # | Publiée le | Heure | Vues 24 h | Vues 7 j | Rétention moy. | Ratio vs médiane | Verdict |
+|---|------------|-------|-----------|----------|----------------|------------------|---------|
+| 1 | | | | | | | |
+| 2 | | | | | | | |
+| 3 | | | | | | | |
+| 4 | | | | | | | |
+| 5 | | | | | | | |
+
+## Ce qu'on a appris (techniques, pour ne pas refaire les mêmes essais)
+
+- **Espacement des anneaux ≥ diamètre de la balle + épaisseur + marge.** Avec 11 px d'écart pour une balle de 25 px, la balle se coince dans l'ouverture : l'anneau suivant la repousse avant que son centre ait franchi l'anneau. 30 px pour une balle de 22 px fonctionne.
+- **« 1500 anneaux en 25 s » n'est possible qu'avec des cascades** : des groupes de 140 à 300 anneaux dont les ouvertures sont alignées (tunnel), séparés par des ruptures où la balle galère. Sans ça on plafonne à ~50 anneaux/s.
+- **La caméra doit dézoomer quand la balle file plus vite que le resserrement**, sinon elle sort de l'image (zoom automatique lissé, avec anticipation de 6 images).
+- **Formes imbriquées (carré/triangle/étoile)** : un resserrement par soustraction de pixels crée des vides énormes entre familles de formes. Il faut resserrer par facteur d'échelle (tailles géométriques), ce qui donne un effet de tunnel infini. Toutes les formes d'une même bande tournent ensemble (sinon elles se croisent) ; c'est la position de l'ouverture qui varie.
+- **Anneaux fixes (non cassables) = trop lent** : la balle reste coincée dans le couloir entre deux anneaux. Pour le classement à 5 balles, mieux vaut des anneaux partagés qui cassent et un score par balle.
+- **Son** : en cascade, plafonner les notes de rebond (1 note max toutes les 110 ms) et baisser les craquements ; sinon le bruit large bande écrase les notes de marimba au mastering.
+- Rendu : ~45 ms par image en 1080x1920, donc ~1 min 15 par vidéo ; la recherche de graines prend 1 à 8 min sur 4 cœurs.
+
+## Variante 5 vs les 4 autres
+
+Pronostic avant publication (à vérifier avec le tableau) : la 5 devrait faire moins de vues que les 1 et 3. Elle demande de lire plus (classement, minuteur, scores), et le format « ranking » plafonne à ~1,3 k vues sur la chaîne. Elle a deux atouts : plusieurs mini-climax (une élimination toutes les 4,5 s) et un vrai « parie sur ta couleur », bon pour les commentaires. Si elle dépasse la médiane de la 1, on garde le format.
