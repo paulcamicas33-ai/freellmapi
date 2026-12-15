@@ -133,11 +133,13 @@ def draw(i, surf, c):
         ang = r.angle(t)
         if not r.special:
             # rings swinging shut flash white for a split second
-            sw = min(1.0, abs(ang - r.angle(t - 0.04)) / 0.22)
+            age = world.tunnel.closed_age(r, t)
+            sw = 0.0 if age is None else max(0.0, 1.0 - age / 0.16)
             if sw > 0.05:
                 col = mixc(col, WHITE, 0.7 * sw)
                 a = min(1.0, a + 0.4 * sw)
-        g = r.shape.gap_width
+        closed = (not r.special) and world.tunnel.is_closed(r, t)
+        g = 0.0 if closed else (r.shape.gap_width if r.shape.gap_width > 0 else world.tunnel.open_shape.gap_width)
         if r.special:
             pulse = 0.5 + 0.5 * math.sin(t * 9)
             c.set_source_rgba(*GOLD, 0.18 + 0.12 * pulse)
@@ -267,12 +269,15 @@ def build_audio(path):
     last_note_t = {}
     pi = 0
     last_any = -9
+    part_t = [0.0] + [f[0] for f in world.tunnel.found if f[0] < tL]
+    part_nb = [0] + [f[2] for f in world.tunnel.found if f[0] < tL]
     for e in bounces:
         t, b, r, sp = e[1], e[2], e[3], e[4]
         if sp < 150 or t - last_any < 0.11:
             continue
         last_any = t
-        prog = min(1.0, r.idx / N)
+        pj = bisect.bisect_right(part_t, t) - 1
+        prog = min(1.0, (r.idx - part_nb[pj]) / 240.0)   # the melody restarts low at every new tunnel
         if t >= tL:     # final ring: tense alternation high/low
             k = [11, 9, 12, 10][pi % 4]
         else:
@@ -288,6 +293,13 @@ def build_audio(path):
         pan = float(np.clip(b.p[0] / 400, -0.8, 0.8))
         A.place(st, A.marimba(f, vel, bright=1.3), t, pan)
         A.place(st, A.glass(f * 2, 0.10 * vel), t, -pan)
+    # the beat drops each time the ball breaks into a new tunnel (the music starts over)
+    for (tf, _nbn, _nbr) in world.tunnel.found:
+        if tf >= tL:
+            continue
+        A.place(st, A.boom(0.55, 70), tf, 0.0)
+        A.place(st, A.chord([261.6, 329.6, 392.0, 523.3], 0.28, inst=A.marimba, roll=0.03), tf + 0.01)
+        A.place(st, A.chord([1046.5, 1318.5], 0.16, inst=A.glass, roll=0.05), tf + 0.06)
     # ring breaks: crack + rising pentatonic run, throttled
     run = A.penta_notes(523, 1760)     # bright rising 'ting' run as the ball shoots off
     lastb = -9
@@ -317,6 +329,7 @@ def build_audio(path):
             A.place(st, A.woodblock(zipn[min(len(zipn) - 1, 2 + j)], 0.045 + 0.008 * j), ts + j * 0.035, 0.3 * (j % 2 * 2 - 1))
         A.place(st, A.woodblock(392.0, 0.16), ts + SNAP, 0.0)
         A.place(st, A.crack(0.05, 0.7, seed=int(ts * 100)), ts + SNAP, 0.0)
+        A.place(st, A.boom(0.35, 90), ts + 0.02, 0.0)
     # soft air following the break rate
     from scipy.ndimage import uniform_filter1d
     envr = uniform_filter1d(rate_env, int(0.35 * A.SR)) * A.SR * 0.35

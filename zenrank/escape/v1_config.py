@@ -16,14 +16,15 @@ N = 1500
 BASE = 255
 SP = 30
 SPEED = 1900.0
-BOUNCES = (3, 5)    # wall hits before the new tunnel is allowed to meet the ball
+BOUNCES = (2, 4)    # wall hits before the new tunnel is allowed to meet the ball
 RUN = (100, 210)    # rings per straight run
 MISS = 0.45         # rad: while searching, the gap stays at least this far off the ball's line
 OM_DODGE = 0.9
 JIT = 0.09
 WAVE = 0.0025      # s of delay per ring for the snap wave (ball -> outside)
 WAVE_MAX = 90      # rings beyond this snap together (they are off screen)
-SNAP = 0.22        # s for one ring to swing to the new direction
+SNAP = 0.0         # new direction is set while the wall is closed (invisible)
+WAVE_OPEN = 0.0015  # s of delay per ring when the wall opens again
 
 
 def ease_snap(u):
@@ -56,6 +57,10 @@ class Tunnel:
         self.log = []
         self.last_nb, self.last_break = 0, 0.0
         self.found = []
+        self.opens = []          # time each wall opened again (aligned with self.ch)
+        self.walled = False
+        self.closed_shape = Shape("circle", 0.0)
+        self.open_shape = None
         self.K, self.nbounce, self.last_bt, self.ev_i, self.nbs, self.om_lock = 1, 0, -9.0, 0, 0, 1.0
         self.om_now = 0.0
 
@@ -87,14 +92,15 @@ class Tunnel:
         want = 0.0
         if self.state == "search":
             self._count_bounces(w)
+            if self.walled and self.nbounce >= self.K:
+                self.walled = False
+                self.opens.append(t)       # the wall opens again, wave from the ball outward
             b = w.balls[0]
             head = math.atan2(b.v[1], b.v[0])
             gap = self.theta + self.D(t)
             d = (gap - head + math.pi / 2) % math.pi - math.pi / 2
-            if self.nbounce < self.K:
-                # still searching: the tunnel keeps out of the ball's line (it 'just misses')
-                if abs(d) < MISS:
-                    want = math.copysign(OM_DODGE, d if d != 0 else 1.0)
+            if self.walled:
+                pass                        # solid wall: nothing moves
             elif abs(d) > 0.05:
                 # now the tunnel swings round toward the ball's line and locks when it faces it
                 want = -math.copysign(self.om_lock, d)
@@ -102,10 +108,14 @@ class Tunnel:
                 self.state = "open"
                 self.nb0 = w.nb
                 self.R = int(rng.integers(RUN[0], RUN[1]))
-                self.found.append((round(t, 2), self.nbounce))
+                self.found.append((round(t, 2), self.nbounce, w.nb))
         if want != self.om_now:
             self._set_drift(t, want)
             self.om_now = want
+        # real wall: nearest rings are swapped to a solid outline while closed
+        for k in range(w.nb, min(N - 1, w.nb + 6)):
+            r = w.rings[k]
+            r.shape = self.closed_shape if self.is_closed(r, t) else self.open_shape
         if self.state == "open" and w.nb - self.nb0 >= self.R and w.nb < N - 80 and t - self.t_snap > 0.8:
             b = w.balls[0]
             phi = math.atan2(b.v[1], b.v[0])
@@ -126,8 +136,29 @@ class Tunnel:
         self.nbs = 10 ** 9
         self.nbounce, self.last_bt = 0, -9.0
         self.ev_i = len(w.events)
-        self.K = int(self.rng.integers(BOUNCES[0], BOUNCES[1] + 1))
+        self.K = int(self.rng.integers(BOUNCES[0], BOUNCES[1] + 1)) if snap else 0
+        self.walled = snap
         self.om_lock = float(self.rng.uniform(1.6, 2.2))
+
+    def is_closed(self, ring, t):
+        i = bisect.bisect_right(self.ts, t) - 1
+        if i < 0:
+            return False
+        ts, nb, _o, _n = self.ch[i]
+        d = min(max(ring.idx - nb, 0), WAVE_MAX)
+        if t < ts + WAVE * d:
+            return False
+        if i < len(self.opens) and t >= self.opens[i] + WAVE_OPEN * d:
+            return False
+        return True
+
+    def closed_age(self, ring, t):
+        """seconds since this ring's wall segment slammed shut (None if open)."""
+        if not self.is_closed(ring, t):
+            return None
+        i = bisect.bisect_right(self.ts, t) - 1
+        ts, nb = self.ch[i][0], self.ch[i][1]
+        return t - (ts + WAVE * min(max(ring.idx - nb, 0), WAVE_MAX))
 
     def angle(self, ring, t):
         d = self.D(t)
@@ -137,12 +168,7 @@ class Tunnel:
             return self.theta0 + d
         ts, nb, old, new = self.ch[i]
         start = ts + WAVE * min(max(k - nb, 0), WAVE_MAX)
-        u = (t - start) / SNAP
-        if u >= 1:
-            return new + d
-        if u <= 0:
-            return old + d
-        return old + (new - old) * ease_snap(u) + d
+        return (new if t >= start else old) + d
 
 
 def _still(t):
@@ -152,6 +178,7 @@ def _still(t):
 def build(seed, tun):
     rng = np.random.default_rng(seed)
     shp = Shape("circle", float(rng.uniform(0.62, 0.78)))
+    tun.open_shape = shp
     rings = []
     for k in range(N - 1):
         r = Ring(k, shp, BASE + k * SP, 0.0, 0.0, 4.0, None)
