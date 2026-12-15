@@ -1,0 +1,68 @@
+"""Les 10 vidéos, dans l'ordre du classement (1 = celle que je crois la plus forte)."""
+
+FUR_ELISE = [76, 75, 76, 75, 76, 71, 74, 72, 69, 60, 64, 69, 71, 64, 68, 71, 72, 64,
+             76, 75, 76, 75, 76, 71, 74, 72, 69, 60, 64, 69, 71, 64, 72, 71, 69]
+ODE = [64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 64, 62, 62,
+       64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 62, 60, 60,
+       62, 62, 64, 60, 62, 64, 65, 64, 60, 62, 64, 65, 64, 62, 60, 62, 55,
+       64, 64, 65, 67, 67, 65, 64, 62, 60, 60, 62, 64, 62, 60, 60]
+ODE = [m + 12 for m in ODE]
+NACHTMUSIK = [67, 62, 67, 62, 67, 62, 67, 71, 74, 72, 69, 72, 69, 72, 69, 66, 69, 62,
+              67, 67, 71, 69, 67, 67, 66, 66, 69, 72, 66, 69, 67, 67, 71, 69, 67, 67, 66, 66, 69, 72, 66, 67]
+BIRTHDAY = [67, 67, 69, 67, 72, 71, 67, 67, 69, 67, 74, 72, 67, 67, 79, 76, 72, 71, 69, 77, 77, 76, 72, 74, 72]
+MOUNTAIN_KING = [59, 61, 62, 64, 66, 62, 66, 65, 61, 65, 64, 60, 64,
+                 59, 61, 62, 64, 66, 62, 66, 71, 69, 66, 62, 66, 69]
+MOUNTAIN_KING = [m + 12 for m in MOUNTAIN_KING]
+TWINKLE = [60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60,
+           67, 67, 65, 65, 64, 64, 62, 67, 67, 65, 65, 64, 64, 62,
+           60, 60, 67, 67, 69, 69, 67, 65, 65, 64, 64, 62, 62, 60]
+TWINKLE = [m + 12 for m in TWINKLE]
+CANON = [78, 76, 74, 73, 71, 69, 71, 73, 74, 73, 71, 69, 67, 66, 67, 64,
+         62, 66, 69, 67, 66, 62, 66, 64, 62, 59, 62, 69, 67, 71, 69, 67, 66, 62, 64, 73, 74, 78, 81, 69, 71, 67, 69, 66, 62, 74]
+AU_CLAIR = [72, 72, 72, 74, 76, 74, 72, 76, 74, 74, 72, 72, 72, 72, 74, 76, 74, 72, 76, 74, 74, 72,
+            74, 74, 74, 74, 69, 69, 74, 72, 71, 69, 67, 72, 72, 72, 74, 76, 74, 72, 76, 74, 74, 72]
+MINUET = [74, 67, 69, 71, 72, 74, 67, 67, 76, 72, 74, 76, 78, 79, 67, 67,
+          72, 74, 72, 71, 69, 71, 72, 71, 69, 67, 66, 67, 69, 71, 67, 71, 69]
+
+BASE = dict(rings=10, r_min=150, r_max=470, gap_deg=40, spin=0.9, ball_r=26, thick=10,
+            gravity=1400, rest=1.0, speed_grow=1.0, v0=700, hud="rings")
+
+VIDEOS = [
+    dict(BASE, slug="01_quelle-chanson-joue-la-balle", melody=FUR_ELISE, root=57, bass=True,
+         title=["Quelle chanson", "joue la balle ?"], reveal=["Für Elise", "Beethoven (1810)", "Tu l'avais trouvée ?"],
+         rings=8, gap_deg=36, spin=1.0, bg_top=(20, 8, 40), bg_bot=(2, 2, 10), hue0=0.75, target=(28, 36)),
+    dict(BASE, slug="02_nomme-la-chanson-avant-qu-elle-sorte", melody=ODE, root=60, timer="auto",
+         title=["Nomme la chanson", "avant que la balle sorte !"], reveal=["L'Hymne à la joie", "Beethoven (1824)", "Tu l'as eue à combien ?"],
+         rings=10, gap_deg=48, bg_top=(5, 25, 45), bg_bot=(0, 2, 8), hue0=0.5, target=(24, 30)),
+    dict(BASE, slug="03_combien-de-rebonds-pour-la-forme-finale", melody=[60, 62, 64, 67, 69, 72, 74, 76, 79, 81, 84],
+         rings=1, r_min=440, r_max=440, gap_deg=55, spin=0.8, ball_r=24, root=60,
+         evolve=True, evolve_levels=7, evolve_every=9, evolve_grow=9,
+         evolve_shapes=["circle", 3, 4, 5, 6, 8, "star"],
+         evolve_names=["Bille", "Triangle", "Carré", "Pentagone", "Hexagone", "Octogone", "ÉTOILE"],
+         hud="level", title=["Combien de rebonds", "pour la forme finale ?"], reveal=["FORME FINALE !", "Tu avais deviné combien ?"],
+         bg_top=(35, 10, 10), bg_bot=(5, 0, 0), hue0=0.02, speed_grow=1.01, target=(30, 40)),
+    dict(BASE, slug="04_5-millions-d-anneaux", melody=NACHTMUSIK, root=67, rings=1, r_min=360, r_max=360,
+         exp_total=5_000_000, exp_band=28, hud="exp", thick=4, ball_r=20, v0=350, vmin=280, gravity=700,
+         title=["La balle peut-elle s'échapper", "de 5 000 000 d'anneaux ?"], reveal=["LIBRE !", "Mozart a tout cassé"],
+         bg_top=(10, 10, 30), bg_bot=(0, 0, 0), hue0=0.55, target=(25, 30)),
+    dict(BASE, slug="05_devine-la-musique", melody=BIRTHDAY, root=60,
+         title=["Devine la musique", "en moins de 10 rebonds"], reveal=["Joyeux anniversaire !", "Tu l'avais en combien ?"],
+         rings=9, gap_deg=38, spin=0.8, bg_top=(40, 10, 35), bg_bot=(5, 0, 8), hue0=0.85, target=(24, 32)),
+    dict(BASE, slug="06_attends-la-fin", melody=MOUNTAIN_KING, bruh=True, speed_grow=1.012, vmax=3000,
+         title=["Attends la fin...", "(monte le son)"], reveal=["Grieg n'a pas écrit ça"],
+         rings=12, gap_deg=34, spin=1.1, bg_top=(10, 30, 15), bg_bot=(0, 4, 0), hue0=0.3, target=(28, 38)),
+    dict(BASE, slug="07_42-notes-42-anneaux", melody=TWINKLE, note_on="break", hud="notes", root=72,
+         rings=42, r_min=90, r_max=480, thick=5, gap_deg=0, spin=0.0, ball_r=14, v0=700, break_on_hit=True,
+         title=["42 notes. 42 anneaux.", "Chaque rebond casse un anneau"], reveal=["Ah ! vous dirai-je, maman", "Ça t'est resté dans la tête ?"],
+         bg_top=(5, 5, 30), bg_bot=(0, 0, 5), hue0=0.6, target=(28, 42)),
+    dict(BASE, slug="08_canon-de-pachelbel-mais-la-balle-doit-s-echapper", melody=CANON, root=62, bass=True,
+         title=["Canon de Pachelbel,", "mais la balle doit s'échapper"], reveal=["Libre.", "Quelle musique ensuite ?"],
+         rings=4, r_min=230, r_max=460, gap_deg=30, spin=0.6, thick=14, ball_r=26, bright=0.6,
+         bg_top=(30, 20, 5), bg_bot=(4, 2, 0), hue0=0.1, target=(28, 40)),
+    dict(BASE, slug="09_essaie-de-ne-pas-chanter", melody=AU_CLAIR, root=60,
+         title=["Essaie de ne pas chanter", "jusqu'à la sortie"], reveal=["Au clair de la lune", "Tu as chanté. Avoue."],
+         rings=10, gap_deg=40, spin=0.9, bg_top=(5, 20, 40), bg_bot=(0, 0, 6), hue0=0.58, target=(26, 36)),
+    dict(BASE, slug="10_le-polygone-peut-il-s-echapper", melody=MINUET, root=67, shape=6, ball_r=30,
+         title=["Le polygone peut-il", "s'échapper ?"], reveal=["OUI !", "Le prochain : un triangle ?"],
+         rings=7, r_min=180, gap_deg=48, spin=0.9, bg_top=(15, 15, 15), bg_bot=(0, 0, 0), hue0=0.12, target=(26, 38)),
+]
