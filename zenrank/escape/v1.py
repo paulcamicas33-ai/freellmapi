@@ -13,9 +13,9 @@ from fx import Particles, ring_shards, confetti
 from render import (W, H, FPS, Writer, new_surface, rich_line, centered, rrect, background, vignette,
                     glow_ball, top_shade, bottom_shade, watermark, hsv, hexrgb, mixc, ease_back, ease_out,
                     ease_in_out, clamp, set_font, text_width)
-from v1_config import make_world, N, BASE, SP
+from v1_config import make_world, N, BASE, SP, SNAP
 
-SEED = 24
+SEED = 341
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 CX, CY = 540, 1010
 GOLD = hexrgb("#FFC93C")
@@ -131,6 +131,12 @@ def draw(i, surf, c):
         a = 0.95 if d == 0 else max(0.18, 0.85 - d * 0.03)
         col = ring_col(k)
         ang = r.angle(t)
+        if not r.special:
+            # rings swinging shut flash white for a split second
+            sw = min(1.0, abs(ang - r.angle(t - 0.04)) / 0.22)
+            if sw > 0.05:
+                col = mixc(col, WHITE, 0.7 * sw)
+                a = min(1.0, a + 0.4 * sw)
         g = r.shape.gap_width
         if r.special:
             pulse = 0.5 + 0.5 * math.sin(t * 9)
@@ -301,6 +307,15 @@ def build_audio(path):
             A.place(st, A.kalimba(f, 0.09), t, -pan)
             chain += 1
             lastb = t
+    # tunnel snaps shut: a quick rising 'zip' of wood clicks, then a dry clack when it locks
+    zipn = A.penta_notes(262, 660)
+    for (ts, nbs, _o, _n) in world.tunnel.ch:
+        if ts >= tL:
+            continue
+        for j in range(6):
+            A.place(st, A.woodblock(zipn[min(len(zipn) - 1, 2 + j)], 0.045 + 0.008 * j), ts + j * 0.035, 0.3 * (j % 2 * 2 - 1))
+        A.place(st, A.woodblock(196.0, 0.16), ts + SNAP, 0.0)
+        A.place(st, A.crack(0.05, 0.7, seed=int(ts * 100)), ts + SNAP, 0.0)
     # soft air following the break rate
     from scipy.ndimage import uniform_filter1d
     envr = uniform_filter1d(rate_env, int(0.35 * A.SR)) * A.SR * 0.35

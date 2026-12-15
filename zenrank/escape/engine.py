@@ -146,9 +146,18 @@ class Ring:
         self.color = color
         self.special = special
         self.broken_at = None
+        self.angle_fn = None   # optional f(ring, t) -> angle (scripted tunnels)
 
     def angle(self, t):
+        if self.angle_fn is not None:
+            return self.angle_fn(self, t)
         return self.angle0 + self.omega * t
+
+    def om(self, t):
+        if self.angle_fn is not None:
+            h = 1e-3
+            return (self.angle_fn(self, t + h) - self.angle_fn(self, t - h)) / (2 * h)
+        return self.omega
 
 
 class Ball:
@@ -221,6 +230,8 @@ class World:
 
     def step(self, dt):
         t = self.t
+        for h in getattr(self, "hooks", ()):
+            h(self, t)
         # collapse dynamics (offset grows toward target)
         if self.collapse and self.scale_mode:
             d = self.target_ls() - self.ls       # <= 0 (shrinking)
@@ -304,14 +315,21 @@ class World:
                     rate = self.ls_v
                 else:
                     rate = (-self.offset_v / S) if self.collapse else 0.0
-                vw = r.omega * np.array([-cw[1], cw[0]]) + rate * cw
+                vw = r.om(t) * np.array([-cw[1], cw[0]]) + rate * cw
                 b.p += n * (rr - dist)
                 vrel = b.v - vw
                 vn = vrel @ n
                 if vn < 0:
                     e = self.e
                     b.v = b.v - (1 + e) * vn * n
-                    if self.jitter:
+                    if getattr(self, "radial_bounce", False):
+                        # bounce straight back toward the centre (+ a small random tilt):
+                        # the ball keeps flying in straight lines and never drifts away
+                        pr = math.hypot(*b.p)
+                        if pr > 1e-6 and (-b.p / pr) @ n > 0.5:
+                            a = self.rng.uniform(-self.jitter, self.jitter)
+                            b.v = rot(a) @ (-b.p / pr) * max(math.hypot(*b.v), self.vmin)
+                    elif self.jitter:
                         a = self.rng.uniform(-self.jitter, self.jitter)
                         v2 = rot(a) @ b.v
                         if v2 @ n > 0.25 * math.hypot(*v2):

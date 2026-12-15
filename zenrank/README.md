@@ -19,7 +19,7 @@ Fichiers : `engine.py` (physique), `render.py` (cairo + pipe ffmpeg), `audio.py`
 
 | # | Fichier | Titre | Mécanique | Durée | Graine | Points clés |
 |---|---------|-------|-----------|-------|--------|-------------|
-| 1 | 01_escape_1500_rings.mp4 | Can the Ball Escape All 1500 Rings? | anneaux qui se resserrent, tunnels droits ; sans gravité, la balle traverse en ligne droite | 24,5 s | 24 | 118 anneaux dès la 1re s, dernier anneau doré à 18,0 s, évasion à 22,1 s |
+| 1 | 01_escape_1500_rings.mp4 | Can the Ball Escape All 1500 Rings? | anneaux qui se resserrent ; le tunnel se referme d'un coup puis se reforme dans une autre direction (8 fois) | 25,7 s | 341 | 172 anneaux dès la 1re s, dernier anneau doré à 18,6 s, évasion à 23,3 s |
 | 2 | 02_when_is_it_full.mp4 | When Is It FULL? | la balle gagne 0,74 % d'aire à chaque rebond | 26,7 s | DR=0,74 | 154 rebonds, rythme qui accélère, pleine à 24,1 s |
 | 3 | 03_x4_vs_x5.mp4 | ×4 vs ×5 – Which Breaks All Lines First? | 2 arènes, 4 balles contre 5, 50 lignes chacune | 28,2 s | 95 | 6 changements de leader, ×4 gagne à 25,65 s, ×5 bloqué à 49/50 |
 | 4 | 04_escape_shapes_pastel.mp4 | Can the Ball Escape All 200 Shapes? | carrés → triangles → étoiles imbriqués, tunnel infini, pastel clair | 25,6 s | 29 | dernière forme à 17,9 s, évasion à 23,2 s |
@@ -50,6 +50,17 @@ Médiane des 20 derniers Shorts de la chaîne = ____ vues. Un hit = au moins 3 �
 - Rendu : ~45 ms par image en 1080x1920, donc ~1 min 15 par vidéo ; la recherche de graines prend 1 à 8 min sur 4 cœurs.
 
 - **Traversée droite (retour du 15/12)** : avec gravité et tunnels légèrement en spirale, la balle passait en diagonale et frottait les bords des ouvertures, ce qui est ennuyeux à regarder. Corrigé dans la v1 : plus de gravité, vitesse constante (1400 px/s), ouvertures parfaitement alignées dans chaque bande, la balle repart dans l'axe du centre à chaque anneau cassé (`straighten`), rotation des tunnels lente (0,6 à 1,4 rad/s), petite déviation aléatoire de ±0,22 rad sur les rebonds pour qu'elle « cherche » l'ouverture suivante.
+
+- **Tunnel qui se referme et se reforme ailleurs (retour du 15/12, 2e)** : décaler simplement la phase du tunnel ne marche pas, la balle tape juste le bord. Ce qui marche, c'est un tunnel piloté par la balle (`Tunnel` dans `v1_config.py`).
+  - Après 100 à 210 anneaux, le tunnel claque : les anneaux pivotent en 0,22 s, en vague depuis l'anneau de la balle vers l'extérieur, et s'alignent dans une nouvelle direction. Ils flashent en blanc pendant le pivot et on entend un « zip » de clics bois.
+  - Deux cas. Dans 40 % des cas, le nouveau tunnel est pile derrière la balle : elle tape, rebondit et repart en ligne droite de l'autre côté. Sinon, il est décalé de 0,75 à 1,45 rad et tourne lentement (0,55 à 0,75 rad/s) vers l'axe de la balle, puis se bloque dès qu'il lui fait face.
+  - Rebonds radiaux (`radial_bounce`) avec ±0,09 rad de déviation, pour que la balle file toujours en ligne droite en passant par le centre.
+  - Les pièges rencontrés :
+    - Un tunnel qui tourne plus vite que ~0,85 rad/s « passe » entre deux rebonds sans que la balle le trouve : il doit rester face à un point au moins le temps d'un aller-retour de la balle (~0,7 s).
+    - Avec des rebonds réfléchis (et non radiaux), la balle dessine une étoile qui dérive, et la recherche peut durer 10 s.
+    - Un anneau qui pivote ne doit pas transmettre sa vitesse à la balle (`om` à 0), sinon elle est projetée de travers.
+    - Le rebond radial ne s'applique qu'aux parois vues de l'intérieur, sinon la balle reste coincée dans l'ouverture.
+  - Résultat : recherches de 0,6 à 2,5 s, 7 à 8 fermetures par vidéo.
 
 ## Variante 5 vs les 4 autres
 
