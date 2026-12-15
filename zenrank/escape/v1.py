@@ -15,7 +15,7 @@ from render import (W, H, FPS, Writer, new_surface, rich_line, centered, rrect, 
                     ease_in_out, clamp, set_font, text_width)
 from v1_config import make_world, N, BASE, SP
 
-SEED = 673
+SEED = 24
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 CX, CY = 540, 1010
 GOLD = hexrgb("#FFC93C")

@@ -19,7 +19,7 @@ Fichiers : `engine.py` (physique), `render.py` (cairo + pipe ffmpeg), `audio.py`
 
 | # | Fichier | Titre | Mécanique | Durée | Graine | Points clés |
 |---|---------|-------|-----------|-------|--------|-------------|
-| 1 | 01_escape_1500_rings.mp4 | Can the Ball Escape All 1500 Rings? | anneaux qui se resserrent, ouvertures en tunnels alignés → cascades | 25,4 s | 673 | 85 anneaux dès la 1re s, dernier anneau doré à 17,0 s, évasion à 23,0 s |
+| 1 | 01_escape_1500_rings.mp4 | Can the Ball Escape All 1500 Rings? | anneaux qui se resserrent, tunnels droits ; sans gravité, la balle traverse en ligne droite | 24,5 s | 24 | 118 anneaux dès la 1re s, dernier anneau doré à 18,0 s, évasion à 22,1 s |
 | 2 | 02_when_is_it_full.mp4 | When Is It FULL? | la balle gagne 0,74 % d'aire à chaque rebond | 26,7 s | DR=0,74 | 154 rebonds, rythme qui accélère, pleine à 24,1 s |
 | 3 | 03_x4_vs_x5.mp4 | ×4 vs ×5 – Which Breaks All Lines First? | 2 arènes, 4 balles contre 5, 50 lignes chacune | 28,2 s | 95 | 6 changements de leader, ×4 gagne à 25,65 s, ×5 bloqué à 49/50 |
 | 4 | 04_escape_shapes_pastel.mp4 | Can the Ball Escape All 200 Shapes? | carrés → triangles → étoiles imbriqués, tunnel infini, pastel clair | 25,6 s | 29 | dernière forme à 17,9 s, évasion à 23,2 s |
@@ -48,6 +48,8 @@ Médiane des 20 derniers Shorts de la chaîne = ____ vues. Un hit = au moins 3 �
 - **Anneaux fixes (non cassables) = trop lent** : la balle reste coincée dans le couloir entre deux anneaux. Pour le classement à 5 balles, mieux vaut des anneaux partagés qui cassent et un score par balle.
 - **Son** : en cascade, plafonner les notes de rebond (1 note max toutes les 110 ms) et baisser les craquements ; sinon le bruit large bande écrase les notes de marimba au mastering.
 - Rendu : ~45 ms par image en 1080x1920, donc ~1 min 15 par vidéo ; la recherche de graines prend 1 à 8 min sur 4 cœurs.
+
+- **Traversée droite (retour du 15/12)** : avec gravité et tunnels légèrement en spirale, la balle passait en diagonale et frottait les bords des ouvertures, ce qui est ennuyeux à regarder. Corrigé dans la v1 : plus de gravité, vitesse constante (1400 px/s), ouvertures parfaitement alignées dans chaque bande, la balle repart dans l'axe du centre à chaque anneau cassé (`straighten`), rotation des tunnels lente (0,6 à 1,4 rad/s), petite déviation aléatoire de ±0,22 rad sur les rebonds pour qu'elle « cherche » l'ouverture suivante.
 
 ## Variante 5 vs les 4 autres
 

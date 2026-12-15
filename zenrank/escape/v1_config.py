@@ -7,6 +7,9 @@ from engine import Ring, Shape, World, Ball, simulate, TAU
 N = 1500
 BASE = 255
 SP = 30
+SPEED = 1400.0   # constant ball speed (no gravity: straight lines)
+JIT = 0.22
+OM_LO, OM_HI = 0.6, 1.4
 
 
 def build(seed):
@@ -20,9 +23,9 @@ def build(seed):
     while k < N - 1:
         L = int(rng.integers(140, 300)) if not first else int(rng.integers(90, 160))
         if not first:
-            om = -np.sign(om) * rng.uniform(1.6, 3.0)
+            om = -np.sign(om) * rng.uniform(OM_LO, OM_HI)
             phase += rng.choice([-1, 1]) * rng.uniform(0.6, 2.0)
-        delta = float(rng.choice([0.0, 0.0, 0.003, -0.003, 0.006, -0.006])) if not first else 0.0
+        delta = 0.0   # gaps perfectly aligned: straight radial tunnels
         first = False
         for j in range(L):
             if k >= N - 1:
@@ -37,9 +40,9 @@ def build(seed):
 
 def make_world(seed):
     rng = np.random.default_rng(seed + 999)
-    ball = Ball((rng.uniform(-30, 30), rng.uniform(-80, -20)), (rng.uniform(-150, 150), 520), 11.0)
-    return World(build(seed), [ball], gravity=(0, 1500), base=BASE, collapse_gain=11.0,
-                 collapse_vmax=6500.0, vmax=1450, vmin=600)
+    ball = Ball((0.0, 0.0), (0.0, SPEED), 11.0)
+    return World(build(seed), [ball], gravity=(0, 0), base=BASE, collapse_gain=11.0,
+                 collapse_vmax=6500.0, vmax=SPEED, vmin=SPEED, straighten=True, jitter=JIT, seed=seed)
 
 
 def score(seed, dur=34):

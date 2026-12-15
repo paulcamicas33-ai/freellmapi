@@ -169,7 +169,8 @@ class World:
 
     def __init__(self, rings, balls, gravity=(0, 1500), base=None, collapse=True,
                  collapse_gain=7.0, collapse_vmax=2500.0, restitution=1.0,
-                 vmax=1500.0, vmin=550.0, breakable=True, scale_mode=False):
+                 vmax=1500.0, vmin=550.0, breakable=True, scale_mode=False, straighten=False,
+                 jitter=0.0, seed=0):
         self.rings = rings
         self.balls = balls
         self.g = np.array(gravity, float)
@@ -186,6 +187,12 @@ class World:
         # scale_mode: rings shrink by a common SCALE factor exp(ls) instead of
         # a common px offset (keeps nested polygons in proportion: infinite tunnel)
         self.scale_mode = scale_mode
+        # straighten: when the ball breaks a ring it heads straight out (radially),
+        # so it shoots through aligned gaps in a straight line.
+        # jitter: small random deflection (rad) on wall bounces so the ball 'searches'.
+        self.straighten = straighten
+        self.jitter = jitter
+        self.rng = np.random.default_rng(seed)
         self.ls = 0.0
         self.ls_v = 0.0
         self.nb = 0   # number of broken rings (innermost intact = rings[nb])
@@ -304,6 +311,11 @@ class World:
                 if vn < 0:
                     e = self.e
                     b.v = b.v - (1 + e) * vn * n
+                    if self.jitter:
+                        a = self.rng.uniform(-self.jitter, self.jitter)
+                        v2 = rot(a) @ b.v
+                        if v2 @ n > 0.25 * math.hypot(*v2):
+                            b.v = v2
                     sp = math.hypot(*b.v)
                     if sp < self.vmin:
                         b.v *= self.vmin / max(sp, 1e-6)
@@ -318,6 +330,10 @@ class World:
                 r.broken_at = t
                 self.events.append(("break", t, b, r, b.p.copy(), S, r.angle(t)))
                 self.nb += 1
+                if self.straighten:
+                    d = math.hypot(*b.p)
+                    if d > 1e-6:
+                        b.v = b.p / d * max(math.hypot(*b.v), self.vmin)
                 # the ball may already be past the next rings too (cascade)
                 self._collide(b, t)
 
