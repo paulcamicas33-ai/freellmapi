@@ -15,7 +15,11 @@ from engine import Ring, Shape, World, Ball, simulate, TAU
 N = 1500
 BASE = 255
 SP = 30
-SPEED = 1400.0
+SPEED = 1900.0
+BOUNCES = (3, 5)    # wall hits before the new tunnel is allowed to meet the ball
+RUN = (100, 210)    # rings per straight run
+MISS = 0.45         # rad: while searching, the gap stays at least this far off the ball's line
+OM_DODGE = 0.9
 JIT = 0.09
 WAVE = 0.0025      # s of delay per ring for the snap wave (ball -> outside)
 WAVE_MAX = 90      # rings beyond this snap together (they are off screen)
@@ -47,11 +51,12 @@ class Tunnel:
         self.theta0 = theta0
         self.state = "open"
         self.nb0 = 0
-        self.R = int(self.rng.integers(260, 360))
+        self.R = int(self.rng.integers(220, 300))
         self.t_snap = -9.0
         self.log = []
         self.last_nb, self.last_break = 0, 0.0
-        self.om_search = float(self.rng.choice([-1.0, 1.0]) * 0.5)
+        self.found = []
+        self.K, self.nbounce, self.last_bt, self.ev_i, self.nbs, self.om_lock = 1, 0, -9.0, 0, 0, 1.0
         self.om_now = 0.0
 
     def D(self, t):
@@ -63,62 +68,66 @@ class Tunnel:
         self.dr.append((t, self.D(t), om))
         self.dts.append(t)
 
+    def _count_bounces(self, w):
+        for e in w.events[self.ev_i:]:
+            if e[0] == "bounce" and e[1] > self.t_snap and e[4] > 150 and e[1] - self.last_bt > 0.12:
+                self.nbounce += 1
+                self.last_bt = e[1]
+                if self.nbounce == 1:
+                    self.nbs = w.nb      # rings broken before the first wall hit don't count
+        self.ev_i = len(w.events)
+
     def hook(self, w, t):
         rng = self.rng
-        # sweep only while the ball is searching (no ring broken for a moment);
-        # frozen while it runs through a tunnel so the tunnel stays dead straight
         if w.nb != self.last_nb:
             self.last_nb, self.last_break = w.nb, t
         if self.state == "open" and t - self.last_break > 0.45 and t > 1.0:
             # stuck against a closed wall although we thought it was running: search
-            self.state, self.hit, self.nbs = "search", True, w.nb
+            self._start_search(w, t, snap=False)
         want = 0.0
-        if self.state == "search" and self.hit and t - self.last_break > 0.15:
+        if self.state == "search":
+            self._count_bounces(w)
             b = w.balls[0]
             head = math.atan2(b.v[1], b.v[0])
             gap = self.theta + self.D(t)
-            # the tunnel swings round toward the ball's line and locks when it faces it
             d = (gap - head + math.pi / 2) % math.pi - math.pi / 2
-            if abs(d) > 0.05:
-                want = -math.copysign(abs(self.om_search), d)
+            if self.nbounce < self.K:
+                # still searching: the tunnel keeps out of the ball's line (it 'just misses')
+                if abs(d) < MISS:
+                    want = math.copysign(OM_DODGE, d if d != 0 else 1.0)
+            elif abs(d) > 0.05:
+                # now the tunnel swings round toward the ball's line and locks when it faces it
+                want = -math.copysign(self.om_lock, d)
+            if self.nbounce >= 1 and w.nb > self.nbs:
+                self.state = "open"
+                self.nb0 = w.nb
+                self.R = int(rng.integers(RUN[0], RUN[1]))
+                self.found.append((round(t, 2), self.nbounce))
         if want != self.om_now:
             self._set_drift(t, want)
             self.om_now = want
-        if self.state == "search":
-            # the ball found the new tunnel = a ring breaks after it hit the closed wall
-            if not self.hit:
-                for e in w.events[self.ev_i:]:
-                    if e[0] == "bounce" and e[1] > self.t_snap:
-                        self.hit = True
-                        self.nbs = w.nb
-                        break
-                self.ev_i = len(w.events)
-            if self.hit and w.nb > self.nbs:
-                self.state = "open"
-                self.nb0 = w.nb
-                self.R = int(rng.integers(100, 210))
-        elif w.nb - self.nb0 >= self.R and w.nb < N - 80 and t - self.t_snap > 0.8:
+        if self.state == "open" and w.nb - self.nb0 >= self.R and w.nb < N - 80 and t - self.t_snap > 0.8:
             b = w.balls[0]
             phi = math.atan2(b.v[1], b.v[0])
             cur = self.theta + self.D(t)
-            s = rng.choice([-1.0, 1.0])
-            if rng.random() < 0.4:
-                psi = phi + math.pi + rng.uniform(-0.08, 0.08)     # right behind it
-                kind = "back"
-            else:
-                psi = phi + s * rng.uniform(0.75, 1.45)             # off to one side
-                kind = "sweep"
-            self.om_search = -s * rng.uniform(0.55, 0.75)           # sweeps toward the ball's line
+            # new tunnel well off the ball's line, so it has to bounce around to find it
+            psi = phi + rng.choice([-1.0, 1.0]) * rng.uniform(0.9, math.pi / 2)
             dpsi = (psi - cur + math.pi) % TAU - math.pi
             new = self.theta + dpsi
             self.ch.append((t, w.nb, self.theta, new))
             self.ts.append(t)
             self.theta = new
-            self.t_snap = t
-            self.state = "search"
-            self.hit = False
-            self.ev_i = len(w.events)
-            self.log.append((round(t, 2), w.nb, kind))
+            self.log.append((round(t, 2), w.nb, "snap"))
+            self._start_search(w, t, snap=True)
+
+    def _start_search(self, w, t, snap):
+        self.t_snap = t
+        self.state = "search"
+        self.nbs = 10 ** 9
+        self.nbounce, self.last_bt = 0, -9.0
+        self.ev_i = len(w.events)
+        self.K = int(self.rng.integers(BOUNCES[0], BOUNCES[1] + 1))
+        self.om_lock = float(self.rng.uniform(1.6, 2.2))
 
     def angle(self, ring, t):
         d = self.D(t)

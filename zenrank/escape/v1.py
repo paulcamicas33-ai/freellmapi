@@ -15,7 +15,7 @@ from render import (W, H, FPS, Writer, new_surface, rich_line, centered, rrect, 
                     ease_in_out, clamp, set_font, text_width)
 from v1_config import make_world, N, BASE, SP, SNAP
 
-SEED = 341
+SEED = 94
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "out")
 CX, CY = 540, 1010
 GOLD = hexrgb("#FFC93C")
@@ -262,7 +262,7 @@ def build_audio(path):
     n = int((DUR + 0.2) * A.SR)
     st = np.zeros((n, 2))
     rng = np.random.default_rng(1)
-    notes = A.penta_notes()            # 13 notes 131..659 Hz
+    notes = A.penta_notes(261, 1320)   # an octave higher than before: brighter, less boomy
     pattern = [0, 2, 1, 3, 2, 4, 3, 1]
     last_note_t = {}
     pi = 0
@@ -284,11 +284,12 @@ def build_audio(path):
                 continue
         last_note_t[k] = t
         f = notes[k] * (1 + rng.uniform(-0.007, 0.007))
-        vel = 0.45 + 0.45 * min(1.0, sp / 1400)
+        vel = 0.45 + 0.45 * min(1.0, sp / 1900)
         pan = float(np.clip(b.p[0] / 400, -0.8, 0.8))
-        A.place(st, A.marimba(f, vel), t, pan)
+        A.place(st, A.marimba(f, vel, bright=1.3), t, pan)
+        A.place(st, A.glass(f * 2, 0.10 * vel), t, -pan)
     # ring breaks: crack + rising pentatonic run, throttled
-    run = A.penta_notes(262, 660)
+    run = A.penta_notes(523, 1760)     # bright rising 'ting' run as the ball shoots off
     lastb = -9
     chain = 0
     rate_env = np.zeros(n)
@@ -302,19 +303,19 @@ def build_audio(path):
         if t - lastb >= 0.07:
             f = run[chain % len(run)]
             pan = float(np.clip(e[4][0] / 400, -0.7, 0.7))
-            A.place(st, A.crack(0.13, 0.9 + 0.05 * (chain % 7), seed=r.idx), t, pan)
-            A.place(st, A.woodblock(f, 0.10), t, -pan)
-            A.place(st, A.kalimba(f, 0.09), t, -pan)
+            A.place(st, A.crack(0.05, 1.5 + 0.05 * (chain % 7), seed=r.idx), t, pan)
+            A.place(st, A.glass(f, 0.13), t, -pan)
+            A.place(st, A.kalimba(f, 0.08), t, pan)
             chain += 1
             lastb = t
     # tunnel snaps shut: a quick rising 'zip' of wood clicks, then a dry clack when it locks
-    zipn = A.penta_notes(262, 660)
+    zipn = A.penta_notes(523, 1320)
     for (ts, nbs, _o, _n) in world.tunnel.ch:
         if ts >= tL:
             continue
         for j in range(6):
             A.place(st, A.woodblock(zipn[min(len(zipn) - 1, 2 + j)], 0.045 + 0.008 * j), ts + j * 0.035, 0.3 * (j % 2 * 2 - 1))
-        A.place(st, A.woodblock(196.0, 0.16), ts + SNAP, 0.0)
+        A.place(st, A.woodblock(392.0, 0.16), ts + SNAP, 0.0)
         A.place(st, A.crack(0.05, 0.7, seed=int(ts * 100)), ts + SNAP, 0.0)
     # soft air following the break rate
     from scipy.ndimage import uniform_filter1d
