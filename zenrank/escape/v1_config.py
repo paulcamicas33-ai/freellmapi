@@ -20,6 +20,7 @@ BOUNCES = (2, 4)    # wall hits before the new tunnel is allowed to meet the bal
 RUN = (100, 210)    # rings per straight run
 MISS = 0.45         # rad: while searching, the gap stays at least this far off the ball's line
 OM_DODGE = 0.9
+SLIDE_T = 0.45      # s during which the closing wall carries the ball round
 JIT = 0.09
 WAVE = 0.0025      # s of delay per ring for the snap wave (ball -> outside)
 WAVE_MAX = 90      # rings beyond this snap together (they are off screen)
@@ -57,6 +58,7 @@ class Tunnel:
         self.log = []
         self.last_nb, self.last_break = 0, 0.0
         self.found = []
+        self.slide, self.slide_t, self.last_t = 0.0, 0.0, 0.0
         self.opens = []          # time each wall opened again (aligned with self.ch)
         self.walled = False
         self.closed_shape = Shape("circle", 0.0)
@@ -84,6 +86,17 @@ class Tunnel:
 
     def hook(self, w, t):
         rng = self.rng
+        if self.slide and t < self.slide_t + SLIDE_T:
+            dt = t - self.last_t
+            if 0 < dt < 0.1:
+                a = self.slide * dt / SLIDE_T
+                R = np.array([[math.cos(a), -math.sin(a)], [math.sin(a), math.cos(a)]])
+                for b in w.balls:
+                    b.p = R @ b.p
+                    b.v = R @ b.v
+        elif self.slide:
+            self.slide = 0.0
+        self.last_t = t
         if w.nb != self.last_nb:
             self.last_nb, self.last_break = w.nb, t
         if self.state == "open" and t - self.last_break > 0.45 and t > 1.0:
@@ -127,6 +140,8 @@ class Tunnel:
             self.ch.append((t, w.nb, self.theta, new))
             self.ts.append(t)
             self.theta = new
+            self.slide = float(rng.choice([-1.0, 1.0]) * rng.uniform(0.9, 2.2))   # the closing wall carries the ball round: tunnels point all over
+            self.slide_t = t
             self.log.append((round(t, 2), w.nb, "snap"))
             self._start_search(w, t, snap=True)
 

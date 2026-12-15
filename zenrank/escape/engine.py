@@ -328,6 +328,10 @@ class World:
                         pr = math.hypot(*b.p)
                         if pr > 1e-6 and (-b.p / pr) @ n > 0.5:
                             a = self.rng.uniform(-self.jitter, self.jitter)
+                            if getattr(self, 'turn', 0.0):      # axis change after a tunnel snap: kept for a few
+                                self.turn_val, self.turn_until, self.turn = self.turn, t + 0.12, 0.0   # steps, because the
+                            if t < getattr(self, 'turn_until', -1.0):    # ball touches the moving wall repeatedly
+                                a += self.turn_val
                             b.v = rot(a) @ (-b.p / pr) * max(math.hypot(*b.v), self.vmin)
                     elif self.jitter:
                         a = self.rng.uniform(-self.jitter, self.jitter)
