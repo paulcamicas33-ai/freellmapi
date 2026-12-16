@@ -134,15 +134,31 @@ def simulate(cfg, seed, t_max=60.0):
     return dict(frames=frames, events=events, rings=rings, escaped=escaped_t, seed=seed)
 
 
+def _short_gaps(res, thr):
+    e = res["escaped"]
+    h = np.array([x["t"] for x in res["events"] if x["kind"] == "bounce" and (e is None or x["t"] <= e)])
+    return int((np.diff(h) < thr).sum()) if len(h) > 1 else 0
+
+
 def pick_seed(cfg, lo, hi, tries=400):
-    best = None
+    """Graine dont la sortie tombe dans [lo, hi]. Si cfg['min_gap'] est donné,
+    préfère celle qui a le moins de rebonds trop rapprochés (0 = idéal)."""
+    best, good = None, None
+    thr = cfg.get("min_gap")
     for s in range(tries):
         res = simulate(cfg, s, t_max=hi + 2)
         if res["escaped"] is not None and lo <= res["escaped"] <= hi:
-            return res
+            if thr is None:
+                return res
+            k = _short_gaps(res, thr)
+            if good is None or k < good[0]:
+                good = (k, res)
+            if k == 0:
+                break
+            continue
         if res["escaped"] is not None and (best is None or abs(res["escaped"] - (lo + hi) / 2) < abs(best["escaped"] - (lo + hi) / 2)):
             best = res
-    return best
+    return good[1] if good else best
 
 
 # ----------------------------------------------------------------- son

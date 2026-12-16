@@ -84,7 +84,7 @@ SFX = {
 VIDEOS_SFX = [dict(v, sfx_only=True, slug=v["slug"] + "_sans-musique", **SFX[v["slug"][:2]]) for v in VIDEOS]
 
 
-M = "musiques/"  # mettre ici les mp3 de Kevin MacLeod (monkeys.mp3, snitch.mp3, ...)
+M = "musiques/"
 CREDIT = "Musique : {} - Kevin MacLeod - CC BY 4.0"
 MEME = {
     "01": dict(music="monkeys", name="Monkeys Spinning Monkeys", title=["Tu connais", "cette musique ?"],
@@ -113,3 +113,20 @@ for v in VIDEOS:
     key, name = o.pop("music"), o.pop("name")
     VIDEOS_MEME.append(dict(v, sfx_only=True, sfx_peak=0.35, music=M + key + ".mp3", music_gain=0.8,
                             credit=CREDIT.format(name), slug=v["slug"][:2] + "_" + NAMES[v["slug"][:2]], **o))
+
+# Version "rebonds espacés" : balle plus lente, cercles plus grands, moins d'anneaux,
+# pour laisser à chaque extrait de musique le temps de jouer puis une vraie pause.
+CALME = dict(min_gap=0.33, gravity=800, v0=520, vmin=430, vmax=950, speed_grow=1.0, ball_r=24, seg_max=0.55)
+SLOW = {
+    "01": dict(CALME, rings=5, r_min=250, r_max=470, gap_deg=34, target=(26, 38)),
+    "02": dict(CALME, rings=5, r_min=250, r_max=470, gap_deg=40, target=(24, 34)),
+    "03": dict(min_gap=0.33, gap_deg=60, evolve_every=6, gravity=900, v0=520, vmin=430, vmax=1000, speed_grow=1.0, seg_max=0.55, target=(28, 40)),
+    "04": dict(seg_max=0.6, min_gap=0.33),
+    "05": dict(CALME, rings=5, r_min=250, r_max=470, gap_deg=36, target=(24, 36)),
+    "06": dict(CALME, rings=6, r_min=240, r_max=470, gap_deg=32, speed_grow=1.006, vmax=1250, target=(28, 40)),
+    "07": dict(min_gap=0.33, rings=42, r_min=150, r_max=480, gravity=800, v0=480, vmin=420, vmax=900, ball_r=14, seg_max=0.55, target=(26, 42)),
+    "08": dict(CALME, rings=4, r_min=260, r_max=470, gap_deg=30, target=(26, 40)),
+    "09": dict(CALME, rings=5, r_min=255, r_max=470, gap_deg=37, target=(26, 38)),
+    "10": dict(CALME, rings=5, r_min=250, r_max=470, gap_deg=42, ball_r=28, target=(26, 38)),
+}
+VIDEOS_MEME = [dict(v, **SLOW[v["slug"][:2]]) for v in VIDEOS_MEME]
