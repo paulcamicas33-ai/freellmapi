@@ -226,22 +226,40 @@ def whoosh(vol=0.7):
 def load_music(cfg, res, n):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(cfg.get("music_start", 0)), "-i", cfg["music"],
                           "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
-    m = np.frombuffer(raw, np.float32).astype(float)
-    m = m / max(1e-6, np.max(np.abs(m)))
-    if len(m) < n:
-        m = np.tile(m, n // len(m) + 1)
-    m = m[:n] * cfg.get("music_gain", 0.75)
-    fi = int(0.4 * SR)
-    m[:fi] *= np.linspace(0, 1, fi)
-    if cfg.get("bruh") and res["escaped"] is not None:
-        cut = int(res["escaped"] * SR)
-        k = int(0.04 * SR)
-        m[cut:cut + k] *= np.linspace(1, 0, len(m[cut:cut + k]))
-        m[cut + k:] = 0
-    else:
-        fo = int(1.8 * SR)
-        m[-fo:] *= np.linspace(1, 0, fo)
-    return m
+    song = np.frombuffer(raw, np.float32).astype(float)
+    song = song / max(1e-6, np.max(np.abs(song))) * cfg.get("music_gain", 0.8)
+    song = np.tile(song, 3)
+    out = np.zeros(n)
+    hits = sorted(e["t"] for e in res["events"] if e["kind"] == "bounce")
+    esc = res["escaped"]
+    seg_max = cfg.get("seg_max", 0.4)
+    fin, fout = int(0.004 * SR), int(0.06 * SR)
+    cur = 0
+    # chaque rebond relance le morceau là où il s'était arrêté
+    for i, t in enumerate(hits):
+        if esc is not None and t > esc:
+            break
+        nxt = hits[i + 1] if i + 1 < len(hits) else (esc if esc is not None else t + seg_max)
+        if esc is not None:
+            nxt = min(nxt, esc)
+        L = int(max(0.06, min(seg_max, 0.7 * (nxt - t))) * SR)
+        seg = song[cur:cur + L].copy()
+        cur += L
+        if len(seg) == 0:
+            break
+        seg[:fin] *= np.linspace(0, 1, min(fin, len(seg)))
+        k = min(fout, len(seg))
+        seg[-k:] *= np.linspace(1, 0, k)
+        o = int(t * SR)
+        out[o:o + len(seg)] += seg[: max(0, n - o)]
+    # à la sortie : le morceau joue librement (sauf la vidéo BRUH)
+    if esc is not None and not cfg.get("bruh"):
+        o = int(esc * SR)
+        rest = song[cur:cur + (n - o)].copy()
+        fo = min(int(1.8 * SR), len(rest))
+        rest[-fo:] *= np.linspace(1, 0, fo)
+        out[o:o + len(rest)] += rest
+    return out
 
 
 def build_audio(cfg, res, total):
@@ -261,7 +279,8 @@ def build_audio(cfg, res, total):
     if cfg.get("sfx_only"):
         for ev in res["events"]:
             if ev["kind"] == "bounce":
-                put(pop(), ev["t"])
+                if not cfg.get("music"):
+                    put(pop(), ev["t"])
             else:
                 put(shatter(72, vol=0.35, rng=rng), ev["t"])
         if res["escaped"] is not None:
