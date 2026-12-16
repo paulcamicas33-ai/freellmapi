@@ -207,6 +207,22 @@ def bruh(vol=0.9):
     return vol * w / np.max(np.abs(w)) * am * env
 
 
+def pop(vol=0.5):
+    n = int(0.09 * SR)
+    t = np.arange(n) / SR
+    f = 900 * np.exp(-t * 18) + 300
+    return vol * np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 45)
+
+
+def whoosh(vol=0.7):
+    n = int(1.4 * SR)
+    t = np.arange(n) / SR
+    noise = np.random.default_rng(7).standard_normal(n)
+    noise = np.convolve(noise, np.ones(30) / 30, mode="same")
+    boom = np.sin(2 * np.pi * 50 * t) * np.exp(-t * 4)
+    return vol * (noise / np.max(np.abs(noise)) * np.sin(np.pi * np.clip(t / 0.9, 0, 1)) * 0.6 + boom)
+
+
 def build_audio(cfg, res, total):
     n = int(total * SR) + SR
     out = np.zeros(n)
@@ -221,6 +237,17 @@ def build_audio(cfg, res, total):
         out[o:o + len(sig)] += sig[:n - o]
 
     note_on = cfg.get("note_on", "bounce")
+    if cfg.get("sfx_only"):
+        for ev in res["events"]:
+            if ev["kind"] == "bounce":
+                put(pop(), ev["t"])
+            else:
+                put(shatter(72, vol=0.35, rng=rng), ev["t"])
+        if res["escaped"] is not None:
+            put(bruh() if cfg.get("bruh") else whoosh(), res["escaped"] + (0.05 if cfg.get("bruh") else 0))
+        out = np.tanh(out * 1.1)
+        out /= max(1e-6, np.max(np.abs(out))) / cfg.get("sfx_peak", 0.5)
+        return out[: int(total * SR)]
     for ev in res["events"]:
         if ev["kind"] == "bounce":
             if note_on == "bounce":

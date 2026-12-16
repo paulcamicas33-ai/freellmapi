@@ -66,3 +66,19 @@ VIDEOS = [
          title=["Le polygone peut-il", "s'échapper ?"], reveal=["OUI !", "Le prochain : un triangle ?"],
          rings=7, r_min=180, gap_deg=48, spin=0.9, bg_top=(15, 15, 15), bg_bot=(0, 0, 0), hue0=0.12, target=(26, 38)),
 ]
+
+
+SFX = {
+    "01": dict(title=["Tu connais", "cette chanson ?"], reveal=["Dis le titre", "en commentaire !"]),
+    "02": dict(reveal=["Tu l'avais ?", "Écris ton temps en commentaire"]),
+    "03": dict(),
+    "04": dict(reveal=["LIBRE !", "Tout est cassé"]),
+    "05": dict(reveal=["Alors, c'était quoi ?", "Réponse en commentaire"]),
+    "06": dict(reveal=["Personne n'avait prévu ça"]),
+    "07": dict(title=["42 rebonds. 42 anneaux.", "Chaque rebond casse un anneau"], hud="rings",
+               reveal=["42/42 !", "Satisfaisant ou pas ?"]),
+    "08": dict(title=["Ce son,", "mais la balle doit s'échapper"], reveal=["Libre.", "Quel son ensuite ?"]),
+    "09": dict(reveal=["Tu as chanté.", "Avoue."]),
+    "10": dict(),
+}
+VIDEOS_SFX = [dict(v, sfx_only=True, slug=v["slug"] + "_sans-musique", **SFX[v["slug"][:2]]) for v in VIDEOS]
