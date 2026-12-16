@@ -179,7 +179,7 @@ def build_audio(cfg, res, total):
     bank = {}
     def pitch(idx):
         if idx not in bank:
-            o, s = divmod(idx % 10, 5)
+            o, s = divmod(min(idx, 9), 5)
             bank[idx] = dwip(root * 2 ** ((PENTA[s] + 12 * o) / 12))
         return bank[idx]
     win = SR // 100
@@ -191,7 +191,7 @@ def build_audio(cfg, res, total):
         sel = evs if len(evs) <= 3 else [evs[i] for i in rng.choice(len(evs), 3, replace=False)]
         gain = 0.5 / math.sqrt(len(sel))
         for e in sel:
-            key = e[2] if cfg["mode"] == "multiply" else (cfg["rings"] - 1 - e[5]) * 2 + e[2] % 2
+            key = e[2] if cfg["mode"] == "multiply" else e[5] + (e[2] % 2)
             sg = pitch(key) * gain * rng.uniform(0.75, 1.0)
             o = b * win + int(rng.uniform(0, win))
             hits_bus[o:o + len(sg)] += sg[:n - o]
@@ -202,6 +202,7 @@ def build_audio(cfg, res, total):
     gain = np.minimum(1.0, target / env)
     gain = np.convolve(gain, np.ones(L) / L, mode="same")
     hits_bus *= gain
+    lp = np.convolve(hits_bus, np.ones(5) / 5, mode='same'); hits_bus = 0.35 * hits_bus + 0.65 * lp
     hp0 = res["hp0"]
     if cfg["mode"] == "multiply":
         hits = [e[1] for e in res["events"] if e[0] == "hit"]
@@ -212,7 +213,7 @@ def build_audio(cfg, res, total):
     for e in res["events"]:
         o = int(e[1] * SR)
         if e[0] == "ring":
-            for sg in (glass(rng, 1.0, 0.4, 20), bloop(0.3)):
+            for sg in (glass(rng, 1.0, 0.28, 20), bloop(0.3)):
                 fx[o:o + len(sg)] += sg[:n - o]
         if e[0] == "break":
             hits_bus[o:] *= np.exp(-np.arange(n - o) / (0.25 * SR))
@@ -382,7 +383,7 @@ TESTS = [
     dict(mode="double", slug="test2_chaque-anneau-casse-double-les-balles", rings=10, r_in=170, r_out=470,
          eff_in=60, eff_k=0.56, spin=0.9, cap=1024, r0=20, rb=16, rb_min=6, shrink=0.88,
          gravity=500, vmin=650, vmax=950, thick=10, hue0=0.92, hue_step=0.07,
-         root_hz=660.0, seed=4, hits_rms=0.075, bg_top=(30, 8, 30), bg_bot=(4, 0, 6),
+         root_hz=196.0, seed=4, hits_rms=0.075, bg_top=(30, 8, 30), bg_bot=(4, 0, 6),
          title=["1 balle. 10 anneaux.", "Chaque anneau cassé double les balles"],
          reveal=["1 → {n} !", "Tu pensais en avoir combien ?"], target=(28, 40)),
 ]
