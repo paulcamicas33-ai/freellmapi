@@ -223,6 +223,27 @@ def whoosh(vol=0.7):
     return vol * (noise / np.max(np.abs(noise)) * np.sin(np.pi * np.clip(t / 0.9, 0, 1)) * 0.6 + boom)
 
 
+def load_music(cfg, res, n):
+    raw = subprocess.run(["ffmpeg", "-v", "error", "-ss", str(cfg.get("music_start", 0)), "-i", cfg["music"],
+                          "-f", "f32le", "-ac", "1", "-ar", str(SR), "-"], capture_output=True, check=True).stdout
+    m = np.frombuffer(raw, np.float32).astype(float)
+    m = m / max(1e-6, np.max(np.abs(m)))
+    if len(m) < n:
+        m = np.tile(m, n // len(m) + 1)
+    m = m[:n] * cfg.get("music_gain", 0.75)
+    fi = int(0.4 * SR)
+    m[:fi] *= np.linspace(0, 1, fi)
+    if cfg.get("bruh") and res["escaped"] is not None:
+        cut = int(res["escaped"] * SR)
+        k = int(0.04 * SR)
+        m[cut:cut + k] *= np.linspace(1, 0, len(m[cut:cut + k]))
+        m[cut + k:] = 0
+    else:
+        fo = int(1.8 * SR)
+        m[-fo:] *= np.linspace(1, 0, fo)
+    return m
+
+
 def build_audio(cfg, res, total):
     n = int(total * SR) + SR
     out = np.zeros(n)
@@ -247,7 +268,12 @@ def build_audio(cfg, res, total):
             put(bruh() if cfg.get("bruh") else whoosh(), res["escaped"] + (0.05 if cfg.get("bruh") else 0))
         out = np.tanh(out * 1.1)
         out /= max(1e-6, np.max(np.abs(out))) / cfg.get("sfx_peak", 0.5)
-        return out[: int(total * SR)]
+        out = out[: int(total * SR)]
+        if cfg.get("music"):
+            out = out + load_music(cfg, res, len(out))
+            out = np.tanh(out * 1.05)
+            out /= max(1e-6, np.max(np.abs(out))) / 0.95
+        return out
     for ev in res["events"]:
         if ev["kind"] == "bounce":
             if note_on == "bounce":
@@ -298,7 +324,7 @@ def font(size, path=FONT):
 
 
 def text_c(d, y, s, size, fill=(255, 255, 255), path=FONT, stroke=8, max_w=980):
-    while size > 30 and d.textlength(s, font=font(size, path)) > max_w:
+    while size > 16 and d.textlength(s, font=font(size, path)) > max_w:
         size -= 4
     f = font(size, path)
     w = d.textlength(s, font=f)
@@ -469,6 +495,8 @@ def render(cfg, res, out_mp4, wav_path):
                     text_c(d, yy, line, 96 if k == 0 else 64, fill=(255, 235, 120) if k == 0 else (255, 255, 255),
                            path=FONT if k == 0 else FONT_B, stroke=9)
                     yy += 120 if k == 0 else 84
+        if cfg.get("credit"):
+            text_c(d, 1840, cfg["credit"], 30, fill=(200, 200, 200), path=FONT_B, stroke=3)
         ff.stdin.write(img.tobytes())
     ff.stdin.close()
     ff.wait()

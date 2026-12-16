@@ -82,3 +82,34 @@ SFX = {
     "10": dict(),
 }
 VIDEOS_SFX = [dict(v, sfx_only=True, slug=v["slug"] + "_sans-musique", **SFX[v["slug"][:2]]) for v in VIDEOS]
+
+
+M = "musiques/"  # mettre ici les mp3 de Kevin MacLeod (monkeys.mp3, snitch.mp3, ...)
+CREDIT = "Musique : {} - Kevin MacLeod - CC BY 4.0"
+MEME = {
+    "01": dict(music="monkeys", name="Monkeys Spinning Monkeys", title=["Tu connais", "cette musique ?"],
+               reveal=["Monkeys Spinning Monkeys", "Kevin MacLeod", "Tu l'avais reconnue ?"]),
+    "02": dict(music="snitch", name="Sneaky Snitch", title=["Nomme la musique", "avant que la balle sorte !"],
+               reveal=["Sneaky Snitch", "Kevin MacLeod", "Tu l'as eue à combien ?"]),
+    "03": dict(music="itty", name="Itty Bitty 8 Bit"),
+    "04": dict(music="pixel", name="Pixel Peeker Polka", reveal=["LIBRE !", "Tout est cassé"]),
+    "05": dict(music="duck", name="Fluffing a Duck", reveal=["Fluffing a Duck", "Kevin MacLeod", "Tu l'avais en combien ?"]),
+    "06": dict(music="forecast", name="Local Forecast", reveal=["Personne n'avait prévu ça"]),
+    "07": dict(music="carefree", name="Carefree", title=["42 rebonds. 42 anneaux.", "Chaque rebond casse un anneau"],
+               hud="rings", reveal=["42/42 !", "Satisfaisant ou pas ?"]),
+    "08": dict(music="investigations", name="Investigations", title=["Cette musique,", "mais la balle doit s'échapper"],
+               reveal=["Libre.", "Quelle musique ensuite ?"]),
+    "09": dict(music="cipher", name="Cipher", title=["Essaie de ne pas bouger", "la tête jusqu'à la sortie"],
+               reveal=["Tu as bougé.", "Avoue."]),
+    "10": dict(music="merry", name="Merry Go"),
+}
+NAMES = {"01": "tu-connais-cette-musique", "02": "nomme-la-musique-avant-la-sortie", "03": "forme-finale",
+         "04": "5-millions-d-anneaux", "05": "devine-la-musique", "06": "attends-la-fin-bruh",
+         "07": "42-rebonds-42-anneaux", "08": "cette-musique-mais-la-balle-doit-s-echapper",
+         "09": "essaie-de-ne-pas-bouger-la-tete", "10": "le-polygone-peut-il-s-echapper"}
+VIDEOS_MEME = []
+for v in VIDEOS:
+    o = dict(MEME[v["slug"][:2]])
+    key, name = o.pop("music"), o.pop("name")
+    VIDEOS_MEME.append(dict(v, sfx_only=True, sfx_peak=0.35, music=M + key + ".mp3", music_gain=0.8,
+                            credit=CREDIT.format(name), slug=v["slug"][:2] + "_" + NAMES[v["slug"][:2]], **o))
