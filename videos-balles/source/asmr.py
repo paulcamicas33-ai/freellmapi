@@ -218,10 +218,9 @@ def build_audio(cfg, res, total):
             hits_bus[o:] *= np.exp(-np.arange(n - o) / (0.25 * SR))
             for sg in (glass(rng, 2.6, 0.9, 120), boom(1.0, 1.8)):
                 fx[o:o + len(sg)] += sg[:n - o]
-    out = hits_bus + fx
-    out = out[:int(total * SR)]
-    out = np.tanh(out * 1.2) / np.tanh(1.2)
-    return out / max(1e-6, np.max(np.abs(out))) * 0.92
+    fx *= 0.85 / max(1e-6, np.max(np.abs(fx)))
+    out = (hits_bus + fx)[:int(total * SR)]
+    return out / max(1.0, np.max(np.abs(out)) / 0.95)
 
 
 # ------------------------------------------------------------------ rendu
@@ -383,7 +382,7 @@ TESTS = [
     dict(mode="double", slug="test2_chaque-anneau-casse-double-les-balles", rings=10, r_in=170, r_out=470,
          eff_in=60, eff_k=0.56, spin=0.9, cap=1024, r0=20, rb=16, rb_min=6, shrink=0.88,
          gravity=500, vmin=650, vmax=950, thick=10, hue0=0.92, hue_step=0.07,
-         root_hz=660.0, seed=4, bg_top=(30, 8, 30), bg_bot=(4, 0, 6),
+         root_hz=660.0, seed=4, hits_rms=0.075, bg_top=(30, 8, 30), bg_bot=(4, 0, 6),
          title=["1 balle. 10 anneaux.", "Chaque anneau cassé double les balles"],
          reveal=["1 → {n} !", "Tu pensais en avoir combien ?"], target=(28, 40)),
 ]
