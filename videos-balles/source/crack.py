@@ -4,7 +4,7 @@ import math, subprocess, sys, time, os
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageChops
 from engine import W, H, FPS, SR, text_c, write_wav
-from asmr import col, fmt, dwip, glass, boom, PENTA
+from asmr import col, fmt, glass, boom, PENTA
 
 CX, CY = 540, 1000
 SUB = 8
@@ -12,7 +12,7 @@ DT = 1.0 / (FPS * SUB)
 
 CFG = dict(slug="test3_anneau-qui-craque-zone-x2", R_in=330, thick=95, sectors=24, dmax=480, levels=10,
            zones=2, zone_deg=28, zone_speed=0.9, cap=600, r0=24, rb=12, gravity=450, vmin=700, vmax=950,
-           hue0=0.55, hue_step=0.085, root_hz=620.0, hits_rms=0.075, bg_top=(14, 16, 30), bg_bot=(2, 2, 6),
+           hue0=0.55, hue_step=0.085, root_hz=262.0, hits_rms=0.075, bg_top=(14, 16, 30), bg_bot=(2, 2, 6),
            title=["Touche une zone ×2 = se dédouble", "Combien avant que l'anneau explose ?"],
            target=(20, 36), seed=7)
 
@@ -95,6 +95,14 @@ def tk(rng, vol=0.5):
     return vol * x
 
 
+def marimba(f, vol=1.0):
+    """pluck chaud de marimba/kalimba : fondamentale + partiel à 4x qui meurt vite, attaque douce"""
+    n = int(0.42 * SR); t = np.arange(n) / SR
+    env = (1 - np.exp(-t / 0.0025)) * np.exp(-t / 0.11)
+    s = np.sin(2 * np.pi * f * t) + 0.35 * np.sin(2 * np.pi * f * 4 * t) * np.exp(-t / 0.03) + 0.12 * np.sin(2 * np.pi * f * 2 * t)
+    return vol * env * s
+
+
 def chime(f, vol=0.5):
     n = int(0.35 * SR); t = np.arange(n) / SR
     env = (1 - np.exp(-t / 0.003)) * np.exp(-t / 0.12)
@@ -113,10 +121,10 @@ def audio(c, res, total):
     for b, evs in buckets.items():
         sel = evs if len(evs) <= 3 else [evs[i] for i in rng.choice(len(evs), 3, replace=False)]
         for e in sel:
-            k = e[2] % 10
+            k = e[5] % 10
             if k not in bank:
-                o, s = divmod(k, 5); bank[k] = dwip(c["root_hz"] * 2 ** ((PENTA[s] + 12 * o) / 12))
-            sg = bank[k] * 0.5 / math.sqrt(len(sel)) * rng.uniform(0.7, 1.0)
+                o, s = divmod(k, 5); bank[k] = marimba(c["root_hz"] * 2 ** ((PENTA[s] + 12 * o) / 12))
+            sg = bank[k] * 0.5 / math.sqrt(len(sel)) * rng.uniform(0.75, 1.0)
             o = b * win + int(rng.uniform(0, win)); hb[o:o + len(sg)] += sg[:n - o]
     L = int(0.08 * SR)
     env = np.sqrt(np.convolve(hb ** 2, np.ones(L) / L, mode="same")) + 1e-6
@@ -141,7 +149,7 @@ def audio(c, res, total):
                     lvl[ss] = nl
                     if e[1] - lastc > 0.05:
                         lastc = e[1]
-                        sg = tk(rng, 0.10 + 0.05 * nl); o = int(e[1] * SR); fx[o:o + len(sg)] += sg[:n - o]
+                        sg = tk(rng, 0.07 + 0.03 * nl); o = int(e[1] * SR); fx[o:o + len(sg)] += sg[:n - o]
         if e[0] == "break":
             o = int(e[1] * SR)
             hb[o:] *= np.exp(-np.arange(n - o) / (0.2 * SR))
