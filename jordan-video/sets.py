@@ -57,28 +57,38 @@ def window(p, x, z, frame, shut, w=.62, h=1.05, flowers=False, balcony=False):
         for z_ in (.05, .5): tube([(-W, -.02, z_), (-W, -.44, z_), (W, -.44, z_), (W, -.02, z_)], .014, k, e, 8)
         for i in range(12): rod((-W+2*W*i/11, -.44, 0), (-W+2*W*i/11, -.44, .5), .009, k, e, 6)
 
-def house(p, x, w, floors, col, shut='#4f9d8f', roof='#5b6b80', door='#c8452f', shop=False, H=1.65, frame='#ffffff'):
+def house(p, x, w, floors, col, shut='#4f9d8f', roof='#5b6b80', door='#c8452f', shop=False, H=1.65, frame='#ffffff', hero=False):
     e = empty(p, (x, 0, 0)); h0 = 2.9; tot = h0+floors*H; wall = M(col, rough=.85, noise=('#ffffff', 1.3, .12), bump=.12, bscale=26)
-    box((0, 1.5, tot/2), (w-.01, 3, tot), wall, e, .02); tr = M('#fff3df', rough=.7)
+    if hero:      # vraie ouverture pour la porte animée
+        a, b_ = -w/2, -w/2+.95
+        box(((a+b_-.5)/2, 1.5, 1.1), (b_-.5-a, 3, 2.2), wall, e, 0); box(((b_+.5+w/2)/2, 1.5, 1.1), (w/2-b_-.5, 3, 2.2), wall, e, 0); box((0, 1.5, (tot+2.2)/2), (w-.01, 3, tot-2.2), wall, e, 0); box((b_, 2.9, 1.1), (1.2, .1, 2.2), M('#e0a060', rough=.9, emit=.15), e, 0)
+    else: box((0, 1.5, tot/2), (w-.01, 3, tot), wall, e, .02)
+    e.name = 'house'; rf = []; tr = M('#fff3df', rough=.7)
     box((0, -.03, h0-.08), (w, .14, .12), tr, e, .02); box((0, -.08, tot+.02), (w+.04, .3, .16), tr, e, .03)
     for a in (-1, 1):
         for i in range(int(tot/.36)): box((a*(w/2-.1), -.01, .2+i*.36), (.2 if i % 2 else .3, .05, .3), tr, e, .015, seg=1)
-    if not shop: box((0, -.02, .2), (w, .08, .4), M('#b7a893', rough=.9, bump=.2), e, .015)
+    if hero: box((.95/2+.29, -.02, .2), (w-1.53, .08, .4), M('#b7a893', rough=.9, bump=.2), e, .015)
+    elif not shop: box((0, -.02, .2), (w, .08, .4), M('#b7a893', rough=.9, bump=.2), e, .015)
     n = max(2, int(w/1.45)); b = RNG.random() < .5
     for f in range(floors):
         for i in range(n): window(e, (i-(n-1)/2)*w/n, h0+.32+f*H, frame, None if b and f == 0 else shut, flowers=RNG.random() < .45 and not (b and f == 0), balcony=b and f == 0)
-    rm = M(roof, rough=.6, bump=.1); poly([(-w/2, 0), (w/2, 0), (w/2-.25, 1.1), (-w/2+.25, 1.1)], 2.6, rm, e, loc=(0, 1.4, tot+.1), rot=(-.0, 0, 0))
+    rm = M(roof, rough=.6, bump=.1); ro = poly([(-w/2, 0), (w/2, 0), (w/2-.25, 1.1), (-w/2+.25, 1.1)], 2.6, rm, e, loc=(0, 1.4, tot+.1), rot=(-.0, 0, 0))
     for i in range(n): 
         d = empty(e, ((i-(n-1)/2)*w/n, .02, tot+.12)); box((0, .1, .42), (.62, .5, .84), tr, d, .02); box((0, -.16, .42), (.42, .03, .58), M('#4d6f8c', rough=.08, coat=1), d, .01); poly([(-.4, .84), (.4, .84), (0, 1.12)], .62, rm, d, loc=(0, .1, 0))
     for a in (-.3, .3): 
         box((a*w, 1.4, tot+1.5), (.4, .4, .9), M('#b8674a', bump=.3), e, .02); [cyl((a*w+q, 1.4, tot+1.95), .06, .22, M('#c8553a'), e) for q in (-.1, .1)]
-    if shop: return e
+    if shop: ro.name = 'toit'; return e
     dx = -w/2+.95; dm = M(door, rough=.35, coat=.3)
-    dr = empty(e, (dx, 0, 0)); box((0, -.02, 1.15), (1.16, .12, 2.3), tr, dr, .02); box((0, -.05, 1.08), (.92, .1, 2.12), dm, dr, .012)
+    dr = empty(e, (dx, 0, 0)); 0
+    if hero:
+        for a in (-1, 1): box((a*.54, -.03, 1.1), (.1, .14, 2.3), tr, dr, .015)
+        box((0, -.03, 2.25), (1.18, .14, .1), tr, dr, .015); lf = empty(dr, (-.48, -.09, 0)); lf.name = 'porte'; box((0, -.2, .05), (1.3, .5, .1), M('#cfc2ae', bump=.2), dr, .02); dr = empty(lf, (.48, .09, 0))
+    else: box((0, -.02, 1.15), (1.16, .12, 2.3), tr, dr, .02)
+    box((0, -.05, 1.08+.03*hero), (.95 if hero else .92, .07, 2.12), dm, dr, .012)
     for a in (-1, 1):
         for z, hh in ((.5, .6), (1.4, .85)): box((a*.215, -.105, z), (.3, .03, hh), dm, dr, .012)
-    ball((.36, -.15, 1.0), .035, M('#ffc23a', metal=1, rough=.2), dr); box((0, -.2, .05), (1.3, .5, .1), M('#cfc2ae', bump=.2), dr, .02)
-    box((.78, -.04, 1.65), (.17, .03, .13), M('#2b5fb0', rough=.3), dr, .01); text(str(int(RNG.integers(2, 60))), .1, M('#fff'), dr, (.78, -.06, 1.65), ext=.002)
+    ball((.36, -.15, 1.0), .035, M('#ffc23a', metal=1, rough=.2), dr); 0 if hero else box((0, -.2, .05), (1.3, .5, .1), M('#cfc2ae', bump=.2), dr, .02)
+    if not hero: box((.78, -.04, 1.65), (.17, .03, .13), M('#2b5fb0', rough=.3), dr, .01); text(str(int(RNG.integers(2, 60))), .1, M('#fff'), dr, (.78, -.06, 1.65), ext=.002) if not hero else None
     for i in range(n-1): window(e, dx+1.35+i*1.25, .95, frame, shut, flowers=RNG.random() < .7) if dx+1.35+i*1.25+.55 < w/2 else None
     return e
 
@@ -119,8 +129,8 @@ def car(p, loc, rot, col='#4fb3bf'):
     for y in (-1.53, 1.53): ball((0, y, .36), (.68, .08, .06), cr, e, .5, .4)
     box((0, -1.62, .37), (.4, .02, .1), M('#fff'), e, .005); text('PA-1N-33', .08, M('#1a1a1a'), e, (0, -1.632, .37), ext=.001)
 
-def street():
-    world('#5fa8f0', '#ffe6c4', .75); sun((.82, 0, .42), 4.3, '#ffdfae', .1)
+def street(sz=.42, tree1=True):
+    world('#5fa8f0', '#ffe6c4', .75); sun((.82, 0, sz), 4.3, '#ffdfae', .1)
     box((0, 16, -.05), (4.4, 60, .1), M('#8d8791', rough=.95, noise=('#a39a9e', 2, .7), bump=.35, bscale=70), None, 0)
     for i in range(16): box((0, -9+i*3.2, .003), (.12, 1.5, .008), M('#fff3df', rough=.8), None, 0)
     for i in range(8): box((-1.75+i*.5, 6.2, .004), (.28, 2.2, .008), M('#fff9ee', rough=.8), None, 0)
@@ -131,11 +141,11 @@ def street():
         for i in range(60): box((s*3.4, -9+i*.6, .112), (2.4, .014, .004), q, None, 0)
     L = empty(None, (-4.6, 0, .11), (0, 0, pi/2)); R = empty(None, (4.6, 0, .11), (0, 0, -pi/2))
     y = -8.4
-    for w, f, c, s, d in ((4.4, 2, '#f7b48a', '#4f9d8f', '#2f6f8f'), (4.2, 2, '#fff0cf', '#5b86c9', '#d9573b'), (4.6, 3, '#f59a83', '#fff3df', '#3f7f5f'), (3.6, 2, '#bfe0d0', '#e0704f', '#8a4a9a'), (4.4, 3, '#ffd37a', '#4f9d8f', '#2f6f8f'), (4, 2, '#f7b7b7', '#5b86c9', '#d9573b'), (5, 3, '#fff0cf', '#e0704f', '#3f7f5f')): house(L, y+w/2, w, f, c, s, door=d); y += w
+    for w, f, c, s, d in ((4.4, 2, '#f7b48a', '#4f9d8f', '#2f6f8f'), (4.2, 2, '#fff0cf', '#5b86c9', '#d9573b'), (4.6, 3, '#f59a83', '#fff3df', '#3f7f5f'), (3.6, 2, '#bfe0d0', '#e0704f', '#8a4a9a'), (4.4, 3, '#ffd37a', '#4f9d8f', '#2f6f8f'), (4, 2, '#f7b7b7', '#5b86c9', '#d9573b'), (5, 3, '#fff0cf', '#e0704f', '#3f7f5f')): house(L, y+w/2, w, f, c, s, door=d, hero=(-4.1 < y < -3.9)); y += w
     y = 8.4      # rotation -90° : x local = -Y monde
     for w, f, c, s, d in ((4, 2, '#cfe3f2', '#e0704f', '#d9573b'), (4.2, 3, '#ffc9a0', '#4f9d8f', '#8a4a9a'), (4.4, 0, 'B', '', ''), (4.2, 3, '#d9c7ee', '#fff3df', '#2f6f8f'), (4.4, 2, '#fff0cf', '#4f9d8f', '#d9573b'), (4.2, 3, '#f59a83', '#5b86c9', '#3f7f5f'), (5, 2, '#bfe0d0', '#e0704f', '#8a4a9a')):
         bakery_front(R, y-w/2) if c == 'B' else house(R, y-w/2, w, f, c, s, door=d); y -= w
-    for i, y in enumerate((-3, 3.4, 10, 17)): lamp(None, (-2.5, y, .1)); tree(None, (2.65, y+4.4, .1), .95) ; tree(None, (-2.65, y+3.1, .1), .85)
+    for i, y in enumerate((-3, 3.4, 10, 17)): lamp(None, (-2.5, y if y > 0 else -6.5, .1)); (tree(None, (2.65, y+4.4, .1), .95) if tree1 or i else None); tree(None, (-2.65, y+3.1, .1), .85)
     lamp(None, (2.55, 4.6, .1)); lamp(None, (2.55, 13, .1)); car(None, (1.45, 11.5, 0), 0); car(None, (-1.45, 14.5, 0), pi, '#e8b23a')
     # fond : église et collines
     c = empty(None, (0, 34, 0)); st = M('#ffe3bd', rough=.9); box((0, 0, 3), (5, 5, 6), st, c, .05); poly([(-2.9, 6), (2.9, 6), (0, 8.6)], 5.2, M('#c8674a'), c); box((0, -2.6, 5), (1.9, 1.9, 10), st, c, .05); lathe([1.45, .001], [10, 13.6], M('#5b6b80'), c, 4, rot=(0, 0, pi/4), loc=(0, -2.6, 0))

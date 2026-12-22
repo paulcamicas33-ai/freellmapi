@@ -206,7 +206,31 @@ def setup(w, h, samples=24, exposure=0):
     c = s.cycles; c.samples = samples; c.use_adaptive_sampling = True; c.adaptive_threshold = .05; c.use_denoising = True
     c.denoiser = 'OPENIMAGEDENOISE'; c.max_bounces = 5; c.diffuse_bounces = 2; c.glossy_bounces = 2; c.transmission_bounces = 4
     c.transparent_max_bounces = 6; c.caustics_reflective = c.caustics_refractive = False; c.sample_clamp_indirect = 4
-    r.use_persistent_data = True; r.image_settings.file_format = 'PNG'
+    r.use_persistent_data = True; s.cycles.use_light_tree = False; r.image_settings.file_format = 'PNG'
     s.view_settings.view_transform = 'Khronos PBR Neutral'; s.view_settings.exposure = exposure
 
 def render(path): bpy.context.scene.render.filepath = path; bpy.ops.render.render(write_still=True)
+
+def fuse(keep=()):
+    """fusionne tous les objets fixes présents en un seul maillage (gros gain de temps par image) ; keep = racines à laisser mobiles"""
+    bpy.context.view_layer.update(); dg = bpy.context.evaluated_depsgraph_get(); held = set()
+    for k in keep: held |= {k.name}|{c.name for c in k.children_recursive}
+    A = dict(v=[], f=[], ls=[], n=[], mi=[]); mats = []; nv = nl = 0; gone = []
+    for o in list(bpy.context.scene.objects):
+        if o.type not in ('MESH', 'FONT') or o.name in held or o.hide_render: continue
+        m = o.data.materials[0] if o.data.materials else None
+        if m is None: continue
+        nd = m.node_tree.nodes; sc = o.matrix_world.to_scale(); unit_ = max(abs(x-1) for x in sc) < .02
+        if any(n.type == 'ATTRIBUTE' for n in nd) or (not unit_ and any(n.type == 'TEX_COORD' for n in nd)): continue
+        ev = o.evaluated_get(dg); me = ev.to_mesh(); n = len(me.vertices); l = len(me.loops); p = len(me.polygons)
+        if not p: ev.to_mesh_clear(); continue
+        co = np.empty(n*3, np.float32); me.vertices.foreach_get('co', co); li = np.empty(l, np.int32); me.loops.foreach_get('vertex_index', li); ls = np.empty(p, np.int32); me.polygons.foreach_get('loop_start', ls); no = np.empty(l*3, np.float32); me.corner_normals.foreach_get('vector', no)
+        W = np.array(o.matrix_world); R = np.linalg.inv(W[:3, :3]).T; no = no.reshape(-1, 3)@R.T; no /= np.linalg.norm(no, axis=1)[:, None]+1e-12
+        if m not in mats: mats.append(m)
+        A['v'].append(co.reshape(-1, 3)@W[:3, :3].T+W[:3, 3]); A['f'].append(li+nv); A['ls'].append(ls+nl); A['n'].append(no); A['mi'].append(np.full(p, mats.index(m), np.int32)); nv += n; nl += l; ev.to_mesh_clear(); gone.append(o)
+    me = bpy.data.meshes.new('fixe'); v, f, ls, no, mi = (np.concatenate(A[k]) for k in ('v', 'f', 'ls', 'n', 'mi')); me.vertices.add(nv); me.vertices.foreach_set('co', v.astype(np.float32).ravel()); me.loops.add(nl); me.loops.foreach_set('vertex_index', f); me.polygons.add(len(ls)); me.polygons.foreach_set('loop_start', ls)
+    for m in mats: me.materials.append(m)
+    me.polygons.foreach_set('material_index', mi); me.update(calc_edges=True); me.polygons.foreach_set('use_smooth', np.ones(len(ls), bool)); me.normals_split_custom_set(no); link(bpy.data.objects.new('fixe', me))
+    for o in gone:
+        if o.children: o.hide_render = True
+        else: bpy.data.objects.remove(o)
