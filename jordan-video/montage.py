@@ -42,7 +42,7 @@ def frame(im, t):
     def card(a, b, l1, l2, c1=YEL, c2=CREAM, y=880, bg=NAVY, ed=ORANGE, big=112):
         if not a <= t < b: return
         k = back((t-a)/.25)*(1-eo((t-b+.15)/.15)); p = panel(940, 330, bg, ed, 40, 10); put(im, p, 540, y, k, 2); u = back((t-a-.12)/.2)*(1-eo((t-b+.15)/.15)); e = label(l1, 74, c1); put(im, e, 540, y-78, u, 2); n = max(1, int(len(l2)*C((t-a-.25)/.35))); e = label(l2, big, c2); f = min(1, 860/e.width); e = label(l2[:n], big*f, c2); put(im, e, 540, y+48, 1 if t > a+.2 and k > .8 else 0, 2)
-    card(4.62, 5.5, 'MISSION 1', 'ACHETER DU PAIN', y=1250); card(49.75, 52.28, 'MISSION 1', 'ÉCHOUÉE', CREAM, RED, y=620, ed=RED, big=190); card(52.55, 55.6+.2, 'MISSION 2', 'RETROUVER LA MAMIE', y=1290)
+    card(4.62, 5.5, 'MISSION 1', 'ACHETER DU PAIN', y=545); card(49.75, 52.28, 'MISSION 1', 'ÉCHOUÉE', CREAM, RED, y=620, ed=RED, big=190); card(52.55, 55.6+.2, 'MISSION 2', 'RETROUVER LA MAMIE', y=1290)
     # tampon embauché
     if 20.18 <= t < 21.4:
         k = 1+1.6*(1-eo((t-20.18)/.12)); L = Image.new('RGBA', (900, 260)); d = ImageDraw.Draw(L); d.rounded_rectangle([10, 10, 889, 249], 34, fill=CREAM+(245,), outline=(30, 150, 80, 255), width=16); e = label('EMBAUCHÉ !', 150, (30, 150, 80)); L.alpha_composite(e, ((900-e.width)//2, (260-e.height)//2)); put(im, L, 540, 1290, k, 9)
@@ -52,7 +52,7 @@ def frame(im, t):
             y = 1010+i*165+(1-eo((t-a)/.1))*-60; k = 1+.7*(1-eo((t-a)/.14)); p = panel(860, 140, CREAM, RED, 26, 9); e = label(n, 58, NAVY); p.alpha_composite(e, (44, 82-e.height//2)); q = label(v, 74, RED); p.alpha_composite(q, (840-q.width, 82-q.height//2)); put(im, p, 520, y, k, (-1.5, 1.2, -1)[i])
     if 41.2 <= t < 42.4: e = label('+0,10 €', 150, GREEN, 13, NAVY, 10); put(im, e, 540, 1330-60*eo((t-41.2)/1.2), back((t-41.2)/.2)); e = label('dette : 0,40 €', 62, RED, 9, CREAM); put(im, e, 540, 1420-40*eo((t-41.2)/1.2), back((t-41.7)/.2), -2)
     for a, b, s, who, hi, sz in SUB:
-        if a <= t < b: HU.subtitle(im, s, .55+.45*back((t-a)/.16), who, 1330, sz, hi=hi)
+        if a <= t < b: HU.subtitle(im, s, .55+.45*back((t-a)/.16), who, 1490 if a == 34.0 else 1330, sz, hi=hi)
     return im.convert('RGB')
 def voices():
     """dossier voix/ : un fichier par réplique, 01.wav, 02.m4a… dans l'ordre des sous-titres"""
