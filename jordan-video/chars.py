@@ -97,10 +97,13 @@ class Char:
 
     # ------------------------------------------------ membres
     def _limbs(s):
-        o = s.o; s.n = 34; z = np.zeros((s.n, 3)); z[:, 2] = -np.linspace(0, .5, s.n); t = np.linspace(0, 1, s.n)
+        o = s.o; s.n = 90 if o.get('tattoo') else 34; z = np.zeros((s.n, 3)); z[:, 2] = -np.linspace(0, .5, s.n); t = np.linspace(0, 1, s.n)
         s.ra = np.interp(t, [0, .12, .3, .48, .62, .8, 1], [.045, .066, .057, .044, .047, .038, .031])
         sl = o['sleeve']; at = {}
         if sl: at = {'top': np.repeat(ss(sl[0]-t, -.02, .02), 20)}; s.ra = s.ra+.013*ss(sl[0]-t, -.02, .02); ma = mat(o['skin'], .6, sss=.12, bump=.05, bscale=140, mask={'top': sl[1]})
+        elif o.get('tattoo'):      # tatouage : frise en zigzag
+            T, A = np.meshgrid(t, np.arange(20)/20*2*pi, indexing='ij'); zz = .24+.022*np.abs(((A*5/pi) % 2)-1)-.011
+            at = {'tat': np.maximum.reduce([np.clip(1-np.abs(T-c)/w, 0, 1) for c, w in ((zz, .02), (.185, .018), (.30, .018))])}; ma = mat(o['skin'], .5, sss=.2, noise=(o['skin2'], 5, .22), bump=.04, bscale=90, mask={'tat': '#27304f'})
         else: ma = s.skin
         s.arms = [mesh(tubev(z, s.ra, 20), gridf(s.n, 20, True, True), ma, s.root, attrs=at) for _ in 'LR']
         # jambes
@@ -148,6 +151,8 @@ class Char:
                 vs = []; 
                 for y, rr in ((-.125, 1), (-.12, 1.09), (-.035, 1.13), (-.03, 1.04)): vs.append(P*[rr, 1, rr]+[0, y, 0])
                 v = np.stack(vs, 1).reshape(-1, 3); mesh(v, gridf(22, 4), mat('#1b1e27', .45), f)
+                if o.get('tag') and sg == -1:      # bracelet électronique
+                    torus((0, .025, .165), .056, .011, mat('#22252e', .5), f, scale=(1, 1, 1.5)); box((-.066, .02, .165), (.03, .062, .05), mat('#2f3442', .35), f, .008); ball((-.083, .02, .172), .009, mat('#35ff7a', emit=5), f, n=8, k=10)
                 box((0, -.08, .118), (.05, .05, .006), mat('#ff7a1a', .5), f, .003, rot=(.1, 0, 0))
             else:
                 c = mat(o['shoe'], .35 if s.legs_long else .8, coat=.3 if s.legs_long else 0, bump=.0)
@@ -192,7 +197,7 @@ class Char:
         nz = np.sin(X*55)*np.sin(Y*47+1)*np.sin(Z*60)*.012
         at = {}; mk = {}
         ang = np.abs(np.arctan2(X, -Y))      # 0 = face, pi = nuque
-        if o['hairdo'] == 'curls':
+        if o['hairdo'] in ('curls', 'beanie'):
             line = np.interp(ang, [0, .75, .95, 1.15, 1.35, 1.9, 3.2], [.235, .22, .13, .10, -.02, -.10, -.16])
             at['hair'] = sdf(Z-line+nz*.5)
             fade = ss(Z-line, .0, .12); at['hair'] = at['hair']*(.0+1); at['soft_fade'] = (1-fade)*at['hair']*.55
@@ -287,6 +292,17 @@ class Char:
                 L = np.stack([rr*np.cos(w*t+ph), rr*np.sin(w*t+ph), H*t], 1); P = L@q.T+p
                 vs.append(tubev(P, capr(16, .0125, .0105, .11), 8)); fs += [tuple(k+b for k in f) for f in gridf(16, 8, True, True)]; b += 128
             mesh(np.vstack(vs), fs, mat(o['hair'], .38, sheen=.3), h)
+        if hd == 'beanie':      # cagoule roulée en bonnet, trous des yeux encore visibles
+            n_, q_ = 90, 260; w_ = np.linspace(0, 2*pi, q_, endpoint=False); aw = np.abs((w_+pi) % (2*pi)-pi)
+            ed_ = np.interp(aw, np.linspace(0, pi, 9), [.252, .243, .205, .155, .11, .075, .05, .035, .03]); vs = []; ho = []; ri = []
+            for t in np.linspace(0, 1, n_):
+                z = .412+(ed_-.412)*t**1.5; c = np.clip(1-(z/.413)**2, 0, 1)**.42; k_ = 1+.009*np.sin(w_*52)*min(1, t*3); x = .318*c*k_*np.sin(w_); y = -.306*c*k_*np.cos(w_)
+                vs.append(np.stack([x, y, z], 1)); d_ = np.hypot((np.abs(x)-.078)/.05, (z-.338)/.022); fr_ = y < 0; ho.append(sdf(1-d_, .5)*fr_); ri.append(np.clip(1-np.abs(d_-1.12)/.36, 0, 1)*fr_)
+            mesh(np.vstack(vs), gridf(n_, q_), mat('#4a3f7a', .95, bump=.35, bscale=120, sheen=.4, mask={'ho': '#17131f', 'ri': '#ff7a1a'}), h, attrs={'ho': np.vstack(ho), 'ri': np.vstack(ri)})
+            a = np.linspace(0, 2*pi, 260); e_ = np.interp(np.abs((a+pi) % (2*pi)-pi), aw[:131], ed_[:131]); vs = []
+            for b_ in np.linspace(0, 2*pi, 14, endpoint=False):
+                rr = (1+.05*np.sin(a*52)*(math.cos(b_) > 0)); c = np.sqrt(np.clip(1-(e_/.43)**2, 0, 1)); vs.append(np.stack([(.316*c+.021*math.cos(b_)*rr)*np.sin(a), -(.304*c+.021*math.cos(b_)*rr)*np.cos(a), e_+.03*math.sin(b_)], 1))
+            v = np.stack(vs, 1).reshape(-1, 3); mesh(v, gridf(260, 14), mat('#3a3163', .95, bump=.35, bscale=120, sheen=.4), h)
         if hd == 'granny':
             pts = []
             for i in range(420):
@@ -304,7 +320,7 @@ class Char:
                 r = max(r, .001); vs += [(r*(1+.035*math.sin(q*14)*(1-t*.6))*math.cos(q), r*(1+.035*math.sin(q*14)*(1-t*.6))*math.sin(q), .11+.2*t**.8) for q in a]
             mesh(vs, gridf(24, 120), w, h, loc=(0, .025, .165), rot=(-.12, 0, 0))
             s.cap(h, m, 1.045, .3, -.1, lambda z: np.interp(z, [-.1, .0, .12, .3], [1.75, 1.35, 1.2, 1.1]), 0)
-        if hd == 'curls':
+        if hd in ('curls', 'beanie'):
             for sg in (-1, 1):
                 q = np.linspace(0, 1, 20); xs = sg*(.010+.066*q); zs = -.117-.020*q**1.8
                 tube([(x, s.fy(x, z)-.001, z) for x, z in zip(xs, zs)], .0078*np.interp(q, [0, .1, .5, 1], [.5, 1, .85, .08]), mat(o['hair'], .8, bump=.4, bscale=130), h, 10, flat=.55, up=(0, -1, 0))
@@ -386,7 +402,7 @@ class Char:
             q[..., 0] += H[0]*(1-t)+mv[0]*t**1.5; q[..., 1] += H[1]*(1-t)+mv[1]*t**1.5; setv(s.sk, q.reshape(-1, 3))
         return s
 
-def jordan(): return Char()
+def dylan(): return Char(hairdo='beanie', tattoo=True, tag=True)
 def mamie(): return Char(skin='#f0c0a0', skin2='#d98f74', iris='#4f86b8', hair='#e9e2f2', brow='#cfc6d8', top='#a779d6', bottom='#d94f7e', shoe='#ff9ec4', outfit='dress', hairdo='granny', k=.86,
     belly=.03, nose=(.055, .06, .045), nosec='#eda88c', sleeve=(.93, '#a779d6'), socks=False, glasses='#c22f4e', wrinkle=True, blush=.75, blushc='#ef7a78', pearl=True, jaw=.86, cheek=.03, eye=.92, lash=True, lip='#cf3f55', browr=.012, shoeS=1.1)
 def boulanger(): return Char(skin='#eeb592', skin2='#cf7a5c', iris='#3f6b3a', hair='#7a3f1d', brow='#7a3f1d', top='#7fb0cf', bottom='#4a5a78', shoe='#2b2b33', outfit='apron', hairdo='toque', k=1.06, belly=.085,

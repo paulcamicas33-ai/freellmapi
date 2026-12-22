@@ -64,5 +64,5 @@ def subtitle(im, text, s=1, who=None, y=1330, size=78, col=(255, 255, 255), hi=(
 
 def title(im, s=1, k=0, dy=640):
     """carton titre du début ; tout tient entre x 60 et 1020"""
-    for t, sz, y, c, r in (('SI JORDAN ENTRAIT', 112, 470, CREAM, 2.5), ('DANS LA', 84, 578, CREAM, 2.5), ('VIE ACTIVE', 176, 700, YEL, 2.5)):
+    for t, sz, y, c, r in (('SI UN EX-BANDIT ENTRAIT', 112, 470, CREAM, 2.5), ('DANS LA', 84, 578, CREAM, 2.5), ('VIE ACTIVE', 176, 700, YEL, 2.5)):
         e = label(t, sz, c, 13, NAVY, 10); put(im, e, 540, y+dy, s*min(1, 950/e.width), r)
