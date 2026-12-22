@@ -19,15 +19,15 @@ def fd(m):
 def faces(ch, t, keys, d=.13, talk=(), blink=(1.1, 2.9, 4.7)):
     cur = fd(keys[0][1])
     for a, m in keys[1:]:
-        if t >= a: cur = mixf(cur, fd(m), min(1, (t-a)/d+.25))
+        if t >= a: cur = mixf(cur, fd(m), E((t-a+.03)/(d+.09)))
     cur = dict(cur)
     for a, b in talk:
-        if a <= t < b: cur['mo'] = cur['mo']*.35+.055*abs(math.sin(t*17))+.012; cur['mw'] *= 1-.18*abs(math.sin(t*11))
+        if a <= t < b: cur['mo'] = cur['mo']*.35+.055*(.5-.5*math.cos(t*24))+.012; cur['mw'] *= 1-.18*(.5-.5*math.cos(t*15))
     for b in blink:
-        x = 1-min(1, abs(t-b)/.09)
+        x = 1-min(1, abs(t-b)/.12)
         if x > 0: cur['lid'] = tuple(l*(1-x)-.35*x for l in cur['lid'])
     ch.face(None, **cur)
-def shake(t, t0, amp, dur=.5, f=31):
+def shake(t, t0, amp, dur=.5, f=15):
     if t < t0 or t > t0+dur: return V(0, 0, 0)
     k = amp*(1-(t-t0)/dur)**2; return k*V(math.sin(t*f*2.1), math.sin(t*f*1.7+1), math.sin(t*f*2.6+2))
 def stride(ph, s, lift, run=0):
@@ -47,7 +47,10 @@ class Hold:
         W, m = s.c.wrist[s.i]; R = Matrix(m) if rot is None else Euler(rot).to_matrix(); s.e.matrix_local = Matrix.Translation(W+m@s.o) @ R.to_4x4()
 def show(o, v):
     for c in [o]+list(o.children_recursive): c.hide_render = not v
-def cam(l, tg, lens=36, **k): camera(tuple(l), tuple(tg), lens, **k)
+def cam(l, tg, lens=36, **k):
+    """caméra portée : flottement lent, proportionnel à la distance"""
+    t = Char.now; l, tg = V(*l), V(*tg); q = .0045*float(np.linalg.norm(tg-l)); w = lambda a, b: math.sin(t*a+b)+.6*math.sin(t*a*1.7+b*2.3)
+    k['roll'] = k.get('roll', 0)+.004*w(.8, 3); camera(tuple(l+q*V(w(.9, 0), 0, w(1.1, 1))), tuple(tg+q*V(w(1.0, 2), 0, w(.75, 4))), lens, **k)
 def boulanger_dylan():
     d = dylan(); w = M('#fdfbf5', rough=.8, bump=.06); h = d.head
     a = np.linspace(0, 2*pi, 100, endpoint=False); vs = []
@@ -147,7 +150,7 @@ def s3a():
         if t < .9: q['hands'][1] = (.40, -.25, 1.05)
         else: q = dict(hands=((-.42, -.22, .98), (.42, -.24, 1.0)), curl=(.05, .05), thumb=((-1, 0, .5), (1, 0, .5)))
         d.pose(pos=(x, -.45, 0), yaw=1.35, head=(-.05, 0, -.45*g), **q); faces(d, t, [(0, dict(mood='joie', gaze=(.2, 0))), (1.15, dict(mood='doute', gaze=(.35, .1), mo=0))])
-        u = E((t-.28)/.12); w = .02*math.sin(t*38); b.pose(pos=(.42, 1.22, .12+.10*math.sin(pi*min(1, max(0, (t-.25)/.3)))), yaw=-.35, lean=-.08*u, hands=((-.42+w, -.12, .86+.66*u), (.42+w, -.12, .86+.66*u)), curl=(.05, .05), thumb=((1, 0, .2), (-1, 0, .2)), head=(-.05, w, -.05)); faces(b, t, [(0, 'blase'), (.28, dict(mood='choc', mo=.09, gaze=(-.25, -.1)))], talk=[(.4, 1.5)])
+        u = E((t-.28)/.17); w = .02*math.sin(t*38); b.pose(pos=(.42, 1.22, .12+.10*math.sin(pi*min(1, max(0, (t-.25)/.3)))), yaw=-.35, lean=-.08*u, hands=((-.42+w, -.12, .86+.66*u), (.42+w, -.12, .86+.66*u)), curl=(.05, .05), thumb=((1, 0, .2), (-1, 0, .2)), head=(-.05, w, -.05)); faces(b, t, [(0, 'blase'), (.28, dict(mood='choc', mo=.09, gaze=(-.25, -.1)))], talk=[(.4, 1.5)])
         z = E((t-.3)/.14); cam(V(.85-.1*t, -3.75+.9*z, 1.5), V(-.22+.02*z, .55, 1.48), 31+3*z, dof=3.4, fstop=4, roll=.03*z)
     return up
 def s3b():
@@ -160,7 +163,7 @@ def s3c():
     b, d = _bak()
     def up(t):
         g = E(t/.2); b.pose(pos=(.42, 1.22, .12), yaw=-.25, lean=.10*g, hands=(tuple(K(g, (0, (-.42, -.12, 1.4)), (1, (-.34, -.42, .86)))), tuple(K(g, (0, (.42, -.12, 1.4)), (1, (.26, -.40, 1.16+.04*math.sin(t*9)))))), curl=(.12, .1), thumb=((1, 0, 0), (0, -.2, 1)), elbow=((-1, .3, .2), (1, .3, -.3)), head=(.06, .05*math.sin(t*5), -.18)); faces(b, t, [(0, dict(mood='choc')), (.08, dict(mood='blase', gaze=(-.3, -.1)))], talk=[(.2, 1.7)])
-        k = E((t-1.55)/.12); d.pose(pos=(-.47, -.45, 0), yaw=1.25-.55*k, hands=(tuple(K(k, (0, (-.36, -.3, 1.0)), (1, (-.31, 0, .60)))), tuple(K(k, (0, (.36, -.3, 1.0)), (1, (.31, 0, .60))))), curl=(.1, .1), head=(-.02+.05*k, 0, -.35-.1*k)); faces(d, t, [(0, dict(mood='smug', gaze=(.32, .1))), (.9, dict(mood='doute', gaze=(.3, .1))), (1.55, dict(mood='choc', gaze=(.08, 0), mo=.05, mw=.04))], blink=(1.3, 2.1))
+        k = E((t-1.55)/.17); d.pose(pos=(-.47, -.45, 0), yaw=1.25-.55*k, hands=(tuple(K(k, (0, (-.36, -.3, 1.0)), (1, (-.31, 0, .60)))), tuple(K(k, (0, (.36, -.3, 1.0)), (1, (.31, 0, .60))))), curl=(.1, .1), head=(-.02+.05*k, 0, -.35-.1*k)); faces(d, t, [(0, dict(mood='smug', gaze=(.32, .1))), (.9, dict(mood='doute', gaze=(.3, .1))), (1.55, dict(mood='choc', gaze=(.08, 0), mo=.05, mw=.04))], blink=(1.3, 2.1))
         cam(K(k, (0, (.85, -3.7+.2*t, 1.5)), (1, (.18, -2.15+.1*t, 1.35))), K(k, (0, (-.02, .55, 1.48)), (1, (-.46, -.45, 1.28))), 35+8*k, dof=3.5-1.75*k, fstop=4)
     return up
 def _off():
@@ -182,13 +185,13 @@ def s4b():
     r, j, st = _off(); show(st.e, False)
     def up(t):
         g = E((t-.35)/.15); r.pose(lean=.06, hands=((-.20, -.42, .84), (.22, -.40, .85)), **SR); faces(r, t, [(0, 'doute')]); j.pose(lean=-.12, hands=((-.25, -.36, .62), tuple(K(g, (0, (.25, -.36, .62)), (1, (.38, -.30, 1.14+.02*math.sin(t*12)))))), curl=(.3, .4+.6*g), point=(0, 2 if g > .5 else 0), thumb=((1, -.2, 0), (0, -.2, 1)), head=(-.06, .08*g, -.75), **SJ); faces(j, t, [(0, dict(mood='doute', gaze=(-.1, .2))), (.35, dict(mood='smug', gaze=(.02, .03), ms=.05))], talk=[(.42, 1.0)], blink=(.28, 1.3))
-        k = E((t-1.0)/.1); cam(V(.30-.05*k, -2.45+.35*k, 1.27), V(-.42, -.78, 1.13+.07*k), 36+7*k, dof=1.85, fstop=2.5, roll=-.05*k)
+        k = E((t-1.0)/.17); cam(V(.30-.05*k, -2.45+.35*k, 1.27), V(-.42, -.78, 1.13+.07*k), 36+7*k, dof=1.85, fstop=2.5, roll=-.05*k)
     return up
 def s4c():
     r, j, st = _off()
     def up(t):
         z = F_(t, (0, 1.15), (.28, 1.42), (.38, .87), (.6, .9), (.9, 1.0)); r.pose(lean=F_(t, (0, 0), (.28, -.1), (.38, .22), (.8, .1)), hands=((-.20, -.42, .84), (.12, -.42, z)), curl=(.35, .9), thumb=((.6, 0, 1), (-1, 0, .1)), head=(.05, 0, -.2), **SR); st.up((0, 0, 0)); faces(r, t, [(0, 'colere'), (.45, dict(mood='joie', mo=.04))])
-        q = dict(SJ); u = E((t-.45)/.14); q['hip'] = -.10+.12*u*abs(math.sin(t*8)); q.pop('elbow'); j.pose(lean=-.1, hands=((-.38, -.12*u-.2, .7+.70*u), (.38, -.12*u-.2, .7+.70*u)), curl=(1, 1), thumb=((1, 0, .2), (-1, 0, .2)), head=(-.12*u, 0, -.45), **q); faces(j, t, [(0, dict(mood='smug', gaze=(.3, 0))), (.45, 'joie')]); sh = shake(t, .37, .06); cam(V(.50-.1*t, -3.75+.3*t, 1.5)+sh, V(-.10, .05, 1.12)+sh, 34+3*E((t-.4)/.1), dof=3.4, fstop=5)
+        q = dict(SJ); u = E((t-.45)/.14); q['hip'] = -.10+.12*u*abs(math.sin(t*8)); q.pop('elbow'); j.pose(lean=-.1, hands=((-.38, -.12*u-.2, .7+.70*u), (.38, -.12*u-.2, .7+.70*u)), curl=(1, 1), thumb=((1, 0, .2), (-1, 0, .2)), head=(-.12*u, 0, -.45), **q); faces(j, t, [(0, dict(mood='smug', gaze=(.3, 0))), (.45, 'joie')]); sh = shake(t, .37, .06); cam(V(.50-.1*t, -3.75+.3*t, 1.5)+sh, V(-.10, .05, 1.12)+sh, 34+3*E((t-.4)/.17), dof=3.4, fstop=5)
     return up
 def _dough():
     n, m = 60, 90; u = spherev(n, m); o = mesh(u, gridf(n, m), M('#f4dcae', rough=.55, sss=.3, noise=('#e6b873', 2.5, .55), bump=.08, bscale=8)); return o, u
@@ -215,7 +218,7 @@ def s5c():
     def up(t):
         a = .42; q = t-a; b = t >= a; [setattr(c, 'hide_render', b) for c in kids for c in [c]+list(c.children_recursive)]; s = 0 if not b else 1.0-math.exp(-q*4.5)*math.cos(q*10); s = max(.01, s); loaf.scale = (1.9*s, 2.5*s, 1.75*s+.0); loaf.location = c0+V(0, 0, 1.75*min(1, s)); loaf.rotation_euler = (0, -.1, .03*math.sin(t*6))
         pr = .05*math.sin(t*70)*(t < a); shop.scale = (1+pr*.4, 1, 1+pr*.5*(t > .1)); db.up(q, (5.0, 2.0, 6.6), (-1.4, 0, 5.5), (2.8, 3.4, 3.2), floor=.2, on=b); sm.up(q, (4.9, 2, 6.4), (-.4, 0, 1.0), (2.4, 3.6, 1.5), g=-.2, on=b and q < 1.3, grow=lambda u: .42*math.sin(min(1, u/1.3)*pi)+.001)
-        g = E((t-1.35)/.12); d.pose(pos=(3.25, 1.5, G+.0), yaw=-pi/2-.1, lean=.05, hands=((-.42, -.1, 1.30), (.42, -.1, 1.30)), curl=(.1, .1), head=(-.45*(1-g), 0, .0), thumb=((1, 0, .2), (-1, 0, .2))); d.root.rotation_euler[2] = -pi/2*(1-0)+.15; faces(d, t, [(0, 'choc'), (1.4, dict(mood='smug', mo=.02, teeth=1.3, ms=.045, gaze=(0, 0)))])
+        g = E((t-1.35)/.17); d.pose(pos=(3.25, 1.5, G+.0), yaw=-pi/2-.1, lean=.05, hands=((-.42, -.1, 1.30), (.42, -.1, 1.30)), curl=(.1, .1), head=(-.45*(1-g), 0, .0), thumb=((1, 0, .2), (-1, 0, .2))); d.root.rotation_euler[2] = -pi/2*(1-0)+.15; faces(d, t, [(0, 'choc'), (1.4, dict(mood='smug', mo=.02, teeth=1.3, ms=.045, gaze=(0, 0)))])
         sh = shake(t, a, .22, .9)+.012*V(0, math.sin(t*60), math.sin(t*47))*(t < a); cam(K(g, (0, (-2.2, .7, .7)), (1, (.95, .9, 1.20)))+sh, K(g, (0, (4.4, 1.9, 4.2)), (1, (3.4, 1.5, 1.6)))+sh, 24+10*g, roll=.05)
     return up
 def s6():
@@ -225,12 +228,12 @@ def s6():
         n = sum(t > a for a in H_); hit = sum(math.exp(-(t-a)*9) for a in H_ if t > a); j = (t < 1.6)*abs(math.sin(t*8)); sad = E((t-4.9)/.3)
         u = 1-min(1, n*.33); d.pose(pos=(X, Y, G+.12*j), yaw=.10, hip=-.03*n-.03*hit, lean=.05*n+.14*hit, hands=((-.37, -.28, 1.02+.24*u), (.38, -.12, .75+.70*u if n < 3 else .62)), curl=(.9, 1 if t < 1.6 else .15), thumb=((1, -.3, .4), (-1, 0, .3)), head=(.04*n-.1*hit+.0*sad, .07*math.sin(t*3)*(n > 0), .1), squash=1-.13*hit); h.up((.1, 0, .12))
         faces(d, t, [(0, dict(mood='joie', mo=.09)), (1.75, dict(mood='doute', gaze=(0, .15))), (2.85, dict(mood='choc', gaze=(0, .15), mo=.06)), (3.95, dict(mood='choc', gaze=(.0, .15), mo=.10, pupil=.4)), (5.0, dict(mood='blase', brow=(-.02, .03)))], talk=[(5.05, 6.2)], blink=(4.95, 6.0)); pb.up(t+.55, (X, Y-.1, .9), (0, 0, 4.4), (1.3, .8, 1.6), g=5, on=t < 1.8, floor=.13)
-        k = n*.33+0; z = E((t-5.0)/.12); sh = sum((shake(t, a, .05, .35) for a in H_), V(0, 0, 0)); cam(V(X+.38-.1*n, Y-2.95+.28*n+.42*z, 1.30+.03*n)+sh, V(X+.02, Y, 1.42-.02*n-.03*z)+sh, 36, dof=2.7-.28*n-.4*z, fstop=3.5, roll=(.03 if n % 2 else -.03)*(n > 0))
+        k = n*.33+0; z = E((t-4.95)/.24); sh = sum((shake(t, a, .05, .35) for a in H_), V(0, 0, 0)); cam(V(X+.38-.1*n, Y-2.95+.28*n+.42*z, 1.30+.03*n)+sh, V(X+.02, Y, 1.42-.02*n-.03*z)+sh, 36, dof=2.7-.28*n-.4*z, fstop=3.5, roll=(.03 if n % 2 else -.03)*(n > 0))
     return up
 def s7a():
     b, d = _bak(); bg = baguette(None, .70, .05, loc=(-.02, .26, .965), rot=(0, 0, .12)); tg = empty(None, (.10, .10, .91), (0, 0, -.05)); box((0, 0, .075), (.27, .012, .15), M('#24332d', rough=.9), tg, .006); text('1,20 €', .092, M('#ffe7b8'), tg, (0, -.01, .075), ext=.002)
     def up(t):
-        b.pose(pos=(.10, 1.05, .12), lean=.12, hands=((-.36, -.36, .86), (.36, -.36, .86)), thumb=((1, 0, 0), (-1, 0, 0)), curl=(.1, .1), head=(.12, .05, 0)); faces(b, t, [(0, dict(mood='blase', gaze=(0, -.1)))], talk=[(.35, 1.2)]); d.pose(pos=(-2.6, -.4, 0), yaw=1.4); k = E((t-.18)/.16); cam(V(.10, -1.55+.75*k*(1-E((t-.7)/.25)), 1.18+.07*E((t-.7)/.25)), V(.05, .45, 1.0+.28*E((t-.7)/.25)), 40, dof=1.55, fstop=4)
+        b.pose(pos=(.10, 1.05, .12), lean=.12, hands=((-.36, -.36, .86), (.36, -.36, .86)), thumb=((1, 0, 0), (-1, 0, 0)), curl=(.1, .1), head=(.12, .05, 0)); faces(b, t, [(0, dict(mood='blase', gaze=(0, -.1)))], talk=[(.35, 1.2)]); d.pose(pos=(-2.6, -.4, 0), yaw=1.4); k = E((t-.12)/.26); cam(V(.10, -1.55+.75*k*(1-E((t-.7)/.25)), 1.18+.07*E((t-.7)/.25)), V(.05, .45, 1.0+.28*E((t-.7)/.25)), 40, dof=1.55, fstop=4)
     return up
 def s7b():
     b, d = _bak(); h = Hold(d, 1, (0, 0, -.09)); c1 = coin(h.e, .045, '1', loc=(-.035, 0, .02), rot=(0, 1.3, 0)); 
@@ -250,8 +253,8 @@ def s8b():
     d, p, c, (X, Y) = _pig()
     def up(t):
         p.root.location = (X, Y-1, G); p.root.rotation_euler = (0, 0, .25); p.h.rotation_euler = (.0, .30*math.sin(t*2.2), -.25+.12*math.sin(t*9)*(t < 1.3)); p.b.rotation_euler = (.02*math.sin(t*16), 0, 0); p.h.location.z = .07+.008*abs(math.sin(t*16)); g = E((t-.25)/.2); c.location = (X-.15, Y-1.20, G+.065+.35*(1-g)); c.rotation_euler = (pi/2, 0, .1+(1-g)*9)
-        for l in p.lid: l.location.z = .157+.006*(1-E((t-1.0)/.12)); 
-        d.pose(pos=(X-.6, Y+.4, G), yaw=.3); faces(d, t, [(0, 'choc')]); d.root.location.x = X-3; z = E((t-1.05)/.1); cam(V(X-.04, Y-2.05+.28*z, G+.26), V(X-.02, Y-1.05, G+.235+.03*z), 42+4*z, dof=.98-.28*z, fstop=6, roll=.06*z)
+        for l in p.lid: l.location.z = .157+.006*(1-E((t-1.0)/.17)); 
+        d.pose(pos=(X-.6, Y+.4, G), yaw=.3); faces(d, t, [(0, 'choc')]); d.root.location.x = X-3; z = E((t-1.0)/.22); cam(V(X-.04, Y-2.05+.28*z, G+.26), V(X-.02, Y-1.05, G+.235+.03*z), 42+4*z, dof=.98-.28*z, fstop=6, roll=.06*z)
     return up
 def s8c():
     d, p, c, (X, Y) = _pig()
@@ -291,7 +294,7 @@ def s10b():
     sets.street(); fuse(); d = dylan(); m = mamie(); b = Bike(); m.root.parent = b.root; bk = baguette(b.root, .72, .048, loc=(.05, -.56, 1.02), rot=(0, -1.15, .5))
     def up(t):
         y = 11.5-4.6*t; q = stride(t*2.9, .30, .27, 1); d.pose(pos=(-.42, y+2.0-.15*t, abs(math.sin(t*2.9*2*pi))*.06), lean=.36, head=(-.02, .06*math.sin(t*18), .05), **q); faces(d, t, [(0, dict(mood='colere', mo=.10, gaze=(.1, 0)))], blink=()); _ride(m, b, t, y, .42); faces(m, t, [(0, dict(mood='joie', mo=.07)), (1.4, dict(mood='smug', mo=.03, ms=.05))])
-        s = .012*V(math.sin(t*39), 0, math.sin(t*45)); cam(V(-.15+.25*t, y-3.6, .80+.1*t)+s, V(.0, y+1.0, 1.17)+s, 33, dof=4.2, fstop=5, roll=-.07+.05*t)
+        s = .010*V(math.sin(t*13), 0, math.sin(t*18)); cam(V(-.15+.25*t, y-3.6, .80+.1*t)+s, V(.0, y+1.0, 1.17)+s, 33, dof=4.2, fstop=5, roll=-.07+.05*t)
     return up
 SHOTS = [('s1', 0, 5.5), ('s2a', 5.5, 7.3), ('s2b', 7.3, 9.9), ('s2c', 9.9, 11.0), ('s3a', 11.0, 12.7), ('s3b', 12.7, 14.2), ('s3c', 14.2, 16.6), ('s4a', 16.6, 18.1), ('s4b', 18.1, 19.8), ('s4c', 19.8, 21.4), ('s5a', 21.4, 23.3), ('s5b', 23.3, 24.8), ('s5c', 24.8, 27.2), ('s6', 27.2, 33.6), ('s7a', 33.6, 35.2), ('s7b', 35.2, 37.0), ('s8a', 37.0, 38.9), ('s8b', 38.9, 40.9), ('s8c', 40.9, 42.4), ('s9a', 42.4, 45.6), ('s9b', 45.6, 47.5), ('s9c', 47.5, 49.4), ('s10a', 49.4, 52.3), ('s10b', 52.3, 55.6)]
 if __name__ == '__main__':
@@ -300,5 +303,5 @@ if __name__ == '__main__':
     fr = [f for f in fr if not os.path.exists(f'{a.out}/{f:05d}.png')]
     if fr:
         reset(); setup(a.w, a.w*16//9, a.s); r = bpy.context.scene.render; r.threads_mode = 'FIXED'; r.threads = a.th; bpy.context.scene.cycles.denoising_prefilter = 'FAST' if a.w < 700 else 'ACCURATE'; r.image_settings.color_mode = 'RGB'; r.image_settings.compression = 5; up = globals()[n](); T = time.time()
-        for f in fr: up(f/FPS-t0); bpy.context.view_layer.update(); render(f'{a.out}/tmp_{f:05d}.png'); os.replace(f'{a.out}/tmp_{f:05d}.png', f'{a.out}/{f:05d}.png')
+        for f in fr: Char.now = f/FPS; up(f/FPS-t0); bpy.context.view_layer.update(); render(f'{a.out}/tmp_{f:05d}.png'); os.replace(f'{a.out}/tmp_{f:05d}.png', f'{a.out}/{f:05d}.png')
         print(n, len(fr), 'images, %.2f s/image' % ((time.time()-T)/len(fr)), flush=True)

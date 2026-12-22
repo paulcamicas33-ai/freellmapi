@@ -362,8 +362,16 @@ class Char:
         lr = s.o.get('lipr', .0085); setv(s.lip, tubev(P+[0, 0, 0], lr*np.interp(np.abs(np.concatenate([t, t[::-1][1:]])), [0, .8, 1], [1, .85, .6]), 10, .8, up=[0, -1, 0]))
         return s
 
+    now = 0.      # horloge du film, réglée à chaque image
+    def idle(s, p):
+        """respiration et petits balancements permanents : personne n'est jamais totalement figé"""
+        if not hasattr(s, 'ph'): Char.count = getattr(Char, 'count', 0)+1; s.ph = Char.count*1.9
+        t, h = Char.now, s.ph; p = dict(p); br = math.sin(t*2.6+h); sw = math.sin(t*1.25+h*2)+.5*math.sin(t*2.1+h)
+        p['hip'] = p['hip']+.004*br; p['lean'] = p['lean']+.010*br; p['side'] = p['side']+.012*sw; p['twist'] = p['twist']+.018*math.sin(t*1.05+h)
+        a = p['head']; p['head'] = (a[0]+.018*math.sin(t*2.6+h-.7), a[1]+.022*sw, a[2]+.030*math.sin(t*.95+h))
+        p['hands'] = tuple((q[0]+.004*sw, q[1]+.004*math.cos(t*1.7+h+i), q[2]+.007*math.sin(t*2.6+h-.5+i*.4)) for i, q in enumerate(p['hands'])) if p['hands'] is not None and all(q is not None for q in p['hands']) else p['hands']; return p
     def pose(s, **k):
-        p = dict(POSE); p.update(k); s.p = p; o = s.o; S = s.root; sq = p['squash']; K = o['k']
+        p = dict(POSE); p.update(k); s.p = p; p = s.idle(p); o = s.o; S = s.root; sq = p['squash']; K = o['k']
         S.location = p['pos']; S.rotation_euler = (p.get('pitch', 0), p.get('roll', 0), p['yaw']); S.scale = (K/math.sqrt(sq), K/math.sqrt(sq), K*sq)
         hz = .60+p['hip']; H = V(p.get('hipx', 0), p.get('hipy', 0), hz)
         rot = lambda t: R3(p['lean']*t, p['side']*t, p['twist']*t)

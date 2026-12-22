@@ -22,15 +22,20 @@ def track(tab, t, d):
         if t >= a: v = v+(x-v)*eo((t-a)/d)
     return v
 def eur(v): s = f'{v:,.2f}'.replace(',', ' ').replace('.', ','); return s+' €'
+def grade(im):
+    """étalonnage : retire la dominante orange et calme les teintes trop pures, sans ternir le reste"""
+    a = np.asarray(im.convert('RGB')).astype(np.float32)/255*np.array([.97, 1., 1.07], np.float32)
+    L = (a@np.array([.30, .59, .11], np.float32))[..., None]; c = a-L; k = np.abs(c).max(2, keepdims=True); a = L+c*.93/(1+.55*k)
+    return Image.fromarray((np.clip(a, 0, 1)*255+.5).astype(np.uint8))
 def frame(im, t):
     """im : rendu brut ; tout est composé en 1080x1920"""
-    im = im.convert('RGB').resize((1080, 1920), Image.LANCZOS)
+    im = grade(im).resize((1080, 1920), Image.LANCZOS)
     if 49.4 <= t < 52.3:      # échec : la couleur s'en va
         im = ImageEnhance.Color(im).enhance(1-.88*C((t-49.4)/.5)); im = ImageEnhance.Brightness(im).enhance(.78)
     w = max([1-(t-a)/.13 for a in (2.73, 4.16, 20.18, 25.2, 49.42, 52.3) if 0 <= t-a < .13]+[0])
-    if w > 0: im = Image.blend(im, Image.new('RGB', im.size, (255, 250, 235)), .75*w)
+    if w > 0: im = Image.blend(im, Image.new('RGB', im.size, (255, 250, 235)), .4*w)
     r = max([1-(t-a)/.3 for a in (28.95, 30.05, 31.15) if 0 <= t-a < .3]+[0])
-    if r > 0: im = Image.blend(im, Image.new('RGB', im.size, RED), .38*r)
+    if r > 0: im = Image.blend(im, Image.new('RGB', im.size, RED), .16*r)
     im = im.convert('RGBA')
     # titre (dès la première image)
     if t < 2.62:
